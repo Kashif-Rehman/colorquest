@@ -1,0 +1,610 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ColorQuest Atlas — Badges &amp; Achievements</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="05148fbcaf8daa3b===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#A13516',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#C24D2C',
+        'light-on-primary-container': '#FFF8F6',
+        'light-secondary': '#0B6B50',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#9EF0CD',
+        'light-on-secondary-container': '#147054',
+        'light-tertiary': '#00627E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#007C9F',
+        'light-on-tertiary-container': '#F3FAFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FDF9F1',
+        'light-on-background': '#1C1C17',
+        'light-surface': '#FDF9F1',
+        'light-surface-dim': '#DDDAD2',
+        'light-surface-bright': '#FDF9F1',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F7F3EB',
+        'light-surface-container': '#F1EDE6',
+        'light-surface-container-high': '#ECE8E0',
+        'light-surface-container-highest': '#E6E2DA',
+        'light-on-surface': '#1C1C17',
+        'light-surface-variant': '#FCDBD3',
+        'light-on-surface-variant': '#58423C',
+        'light-outline': '#8B716A',
+        'light-outline-variant': '#DFC0B8',
+        'light-inverse-surface': '#31302B',
+        'light-inverse-on-surface': '#F4F0E8',
+        'light-inverse-primary': '#FFB5A1',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#FFB5A1',
+        'dark-on-primary': '#601400',
+        'dark-primary-container': '#C24D2C',
+        'dark-on-primary-container': '#FFF8F6',
+        'dark-secondary': '#85D7B5',
+        'dark-on-secondary': '#003828',
+        'dark-secondary-container': '#00664B',
+        'dark-on-secondary-container': '#8FE1BF',
+        'dark-tertiary': '#79D1F8',
+        'dark-on-tertiary': '#003546',
+        'dark-tertiary-container': '#007C9F',
+        'dark-on-tertiary-container': '#F3FAFF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#14130F',
+        'dark-on-background': '#E6E2DA',
+        'dark-surface': '#14130F',
+        'dark-surface-dim': '#14130F',
+        'dark-surface-bright': '#3A3934',
+        'dark-surface-container-lowest': '#0F0E0A',
+        'dark-surface-container-low': '#1C1C17',
+        'dark-surface-container': '#20201B',
+        'dark-surface-container-high': '#2B2A25',
+        'dark-surface-container-highest': '#363530',
+        'dark-on-surface': '#E6E2DA',
+        'dark-surface-variant': '#58423C',
+        'dark-on-surface-variant': '#DFC0B8',
+        'dark-outline': '#A68B83',
+        'dark-outline-variant': '#58423C',
+        'dark-inverse-surface': '#E6E2DA',
+        'dark-inverse-on-surface': '#31302B',
+        'dark-inverse-primary': '#A73A1A',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Fredoka"', 'sans-serif'],
+        'headline': ['"Fredoka"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .studio-shadow { box-shadow: 0 8px 24px rgba(28, 28, 23, 0.06); }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-screen flex flex-col max-w-7xl mx-auto px-page-margin pt-gutter-md pb-24 gap-gutter-lg">
+
+    <!-- Shared Desktop App Shell Header -->
+    <header class="flex flex-wrap items-center justify-between gap-gutter-md bg-light-surface-container-low border border-light-outline-variant rounded-lg px-gutter-lg py-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <div class="w-10 h-10 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">palette</span>
+        </div>
+        <div class="flex flex-col">
+          <h1 class="font-headline text-headline-md text-light-on-surface leading-tight" data-design-text-token="headline-md">ColorQuest Atlas</h1>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Paint by Alphabets</span>
+        </div>
+      </div>
+
+      <nav aria-label="Primary studio navigation" class="inline-flex items-center gap-gutter-xs p-gutter-xs bg-light-surface-container rounded-full border border-light-outline-variant">
+        <a href="../painting-studio/PaintingStudio.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high font-label text-label-lg">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">brush</span>
+          <span data-design-text-token="label-lg">Studio</span>
+        </a>
+        <a href="../theme-gallery/ThemeGallery.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high font-label text-label-lg">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">grid_view</span>
+          <span data-design-text-token="label-lg">Theme Gallery</span>
+        </a>
+        <a href="../my-artworks/MyArtworks.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high font-label text-label-lg">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">collections</span>
+          <span data-design-text-token="label-lg">My Artworks</span>
+        </a>
+      </nav>
+
+      <div class="flex items-center gap-gutter-sm">
+        <div class="inline-flex items-center gap-gutter-xs px-gutter-md h-10 bg-light-secondary-container text-light-on-secondary-container rounded-full border border-light-outline-variant">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">military_tech</span>
+          <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">6 / 10 Badges</span>
+        </div>
+        <a href="../daily-challenge/DailyChallenge.html" class="inline-flex items-center justify-center gap-gutter-xs h-10 px-gutter-lg bg-light-primary text-light-on-primary rounded-md font-label text-label-lg shadow-sm hover:bg-light-primary-container">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">explore</span>
+          <span data-design-text-token="label-lg">Daily Challenge</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="flex-1 flex flex-col gap-gutter-lg">
+      <!-- Trophy Summary Banner -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg bg-light-surface-container-lowest border border-light-outline-variant rounded-lg studio-shadow p-gutter-lg items-center">
+        <div class="lg:col-span-7 flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-secondary" data-design-text-token="label-sm">STUDIO MILESTONES &amp; REWARDS</span>
+          <h2 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Badges &amp; Achievements</h2>
+          <p class="font-body text-body-md text-light-on-surface-variant max-w-prose text-pretty" data-design-text-token="body-md">
+            Earn collectible studio seals by completing Paint-by-Alphabets maps, seasonal lantern scenes, wildlife studies, and daily atlas streaks.
+          </p>
+        </div>
+        <div class="lg:col-span-5 grid grid-cols-3 gap-gutter-md">
+          <div class="p-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Unlocked</span>
+            <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">6 / 10</span>
+          </div>
+          <div class="p-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Active Streak</span>
+            <span class="font-headline text-headline-md text-light-secondary tabular-nums" data-design-text-token="headline-md">5 Days</span>
+          </div>
+          <div class="p-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Next Seal</span>
+            <span class="font-headline text-headline-md text-light-primary tabular-nums" data-design-text-token="headline-md">78%</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive Filter Bar -->
+      <section class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div role="tablist" aria-label="Filter badges by category" class="flex flex-wrap items-center gap-gutter-sm">
+          <button type="button" data-filter="all" class="filter-chip inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-primary text-light-on-primary font-label text-label-lg">
+            <span data-design-text-token="label-lg">All Badges</span>
+          </button>
+          <button type="button" data-filter="maps" class="filter-chip inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-lg">
+            <span data-design-text-token="label-lg">Maps &amp; Atlases</span>
+          </button>
+          <button type="button" data-filter="nature" class="filter-chip inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-lg">
+            <span data-design-text-token="label-lg">Nature &amp; Wildlife</span>
+          </button>
+          <button type="button" data-filter="festives" class="filter-chip inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-lg">
+            <span data-design-text-token="label-lg">Festives</span>
+          </button>
+          <button type="button" data-filter="alphabets" class="filter-chip inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant hover:bg-light-surface-container font-label text-label-lg">
+            <span data-design-text-token="label-lg">Alphabet Mastery</span>
+          </button>
+        </div>
+        <span id="visible-badge-count" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">Showing 8 of 8 badges</span>
+      </section>
+
+      <!-- Badge Grid -->
+      <section id="badge-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+        <!-- Card 1: Golden Compass (In Progress - Featured Daily Challenge) -->
+        <button type="button" data-category="maps" data-badge-id="golden-compass" class="badge-card text-left h-full flex flex-col justify-between gap-gutter-md p-gutter-lg rounded-lg bg-light-surface-container-lowest border border-light-outline-variant studio-shadow hover:border-light-primary">
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-start justify-between gap-gutter-sm">
+              <div class="w-12 h-12 rounded-full bg-light-surface-container text-light-primary border border-light-outline-variant flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">explore</span>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-primary font-label text-label-sm tabular-nums" data-design-text-token="label-sm">In Progress</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Golden Compass</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">Complete all 7 World Continents Atlas regions using letters A–I without hints.</p>
+            </div>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+              <span data-design-text-token="mono-sm">5 / 7 regions</span>
+              <span data-design-text-token="mono-sm">78%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full w-4/5 rounded-full bg-light-primary"></div>
+            </div>
+          </div>
+        </button>
+
+        <!-- Card 2: Coastal Cartographer (Unlocked) -->
+        <button type="button" data-category="maps" data-badge-id="coastal-cartographer" class="badge-card text-left h-full flex flex-col justify-between gap-gutter-md p-gutter-lg rounded-lg bg-light-surface-container-lowest border border-light-outline-variant studio-shadow hover:border-light-secondary">
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-start justify-between gap-gutter-sm">
+              <div class="w-12 h-12 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">map</span>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Unlocked</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Coastal Cartographer</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">Finished the Coastal Harbor Map with every shoreline letter filled.</p>
+            </div>
+          </div>
+          <span class="font-mono text-mono-sm text-light-secondary tabular-nums" data-design-text-token="mono-sm">Earned Dec 21</span>
+        </button>
+
+        <!-- Card 3: Alpine Explorer (Unlocked) -->
+        <button type="button" data-category="nature" data-badge-id="alpine-explorer" class="badge-card text-left h-full flex flex-col justify-between gap-gutter-md p-gutter-lg rounded-lg bg-light-surface-container-lowest border border-light-outline-variant studio-shadow hover:border-light-secondary">
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-start justify-between gap-gutter-sm">
+              <div class="w-12 h-12 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">forest</span>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Unlocked</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Alpine Explorer</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">Painted the Alpine Woodland &amp; Deer canvas using sage and ochre pigments.</p>
+            </div>
+          </div>
+          <span class="font-mono text-mono-sm text-light-secondary tabular-nums" data-design-text-token="mono-sm">Earned Dec 22</span>
+        </button>
+
+        <!-- Card 4: Lantern Keeper (Unlocked) -->
+        <button type="button" data-category="festives" data-badge-id="lantern-keeper" class="badge-card text-left h-full flex flex-col justify-between gap-gutter-md p-gutter-lg rounded-lg bg-light-surface-container-lowest border border-light-outline-variant studio-shadow hover:border-light-secondary">
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-start justify-between gap-gutter-sm">
+              <div class="w-12 h-12 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">celebration</span>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Unlocked</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Lantern Keeper</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">Lit every courtyard diya and sky lantern in the Festive Night scene.</p>
+            </div>
+          </div>
+          <span class="font-mono text-mono-sm text-light-secondary tabular-nums" data-design-text-token="mono-sm">Earned Dec 23</span>
+        </button>
+
+        <!-- Card 5: Reef Guardian (Unlocked) -->
+        <button type="button" data-category="nature" data-badge-id="reef-guardian" class="badge-card text-left h-full flex flex-col justify-between gap-gutter-md p-gutter-lg rounded-lg bg-light-surface-container-lowest border border-light-outline-variant studio-shadow hover:border-light-secondary">
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-start justify-between gap-gutter-sm">
+              <div class="w-12 h-12 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">water</span>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Unlocked</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Reef Guardian</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">Completed the Coral Reef Sea Turtle study with clean letter transitions.</p>
+            </div>
+          </div>
+          <span class="font-mono text-mono-sm text-light-secondary tabular-nums" data-design-text-token="mono-sm">Earned Dec 24</span>
+        </button>
+
+        <!-- Card 6: Alphabet A-H Master (Unlocked) -->
+        <button type="button" data-category="alphabets" data-badge-id="alphabet-master" class="badge-card text-left h-full flex flex-col justify-between gap-gutter-md p-gutter-lg rounded-lg bg-light-surface-container-lowest border border-light-outline-variant studio-shadow hover:border-light-secondary">
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-start justify-between gap-gutter-sm">
+              <div class="w-12 h-12 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">spellcheck</span>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Unlocked</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Alphabet A–H Master</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">Mastered pigment letters A through H across four distinct theme packs.</p>
+            </div>
+          </div>
+          <span class="font-mono text-mono-sm text-light-secondary tabular-nums" data-design-text-token="mono-sm">Earned Dec 25</span>
+        </button>
+
+        <!-- Card 7: Savanna Sunset (In Progress) -->
+        <button type="button" data-category="nature" data-badge-id="savanna-sunset" class="badge-card text-left h-full flex flex-col justify-between gap-gutter-md p-gutter-lg rounded-lg bg-light-surface-container-lowest border border-light-outline-variant studio-shadow hover:border-light-primary">
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-start justify-between gap-gutter-sm">
+              <div class="w-12 h-12 rounded-full bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">pets</span>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm tabular-nums" data-design-text-token="label-sm">60%</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Savanna Sunset</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">Finish the Savanna Elephant &amp; Acacia horizon using warm terracotta tones.</p>
+            </div>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+              <span data-design-text-token="mono-sm">3 / 5 scenes</span>
+              <span data-design-text-token="mono-sm">60%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full w-3/5 rounded-full bg-light-tertiary"></div>
+            </div>
+          </div>
+        </button>
+
+        <!-- Card 8: Full A-J Collector (In Progress) -->
+        <button type="button" data-category="alphabets" data-badge-id="full-aj-collector" class="badge-card text-left h-full flex flex-col justify-between gap-gutter-md p-gutter-lg rounded-lg bg-light-surface-container-lowest border border-light-outline-variant studio-shadow hover:border-light-primary">
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-start justify-between gap-gutter-sm">
+              <div class="w-12 h-12 rounded-full bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">workspace_premium</span>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm tabular-nums" data-design-text-token="label-sm">80%</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Full A–J Collector</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">Complete all 10 alphabet pigment letters including I and J in any pack.</p>
+            </div>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
+              <span data-design-text-token="mono-sm">8 / 10 letters</span>
+              <span data-design-text-token="mono-sm">80%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full w-4/5 rounded-full bg-light-tertiary"></div>
+            </div>
+          </div>
+        </button>
+      </section>
+    </main>
+
+    <!-- Badge Detail Modal (No backdrop-blur) -->
+    <div id="badge-modal" hidden class="fixed inset-0 z-50 flex items-center justify-center p-gutter-lg bg-light-on-background/40">
+      <div role="dialog" aria-modal="true" aria-labelledby="modal-badge-title" class="w-full max-w-md bg-light-surface-container-lowest border border-light-outline-variant rounded-lg studio-shadow p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-start justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <div id="modal-badge-icon-wrap" class="w-12 h-12 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+              <span id="modal-badge-icon" class="material-symbols-outlined text-headline-md" aria-hidden="true">explore</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <span id="modal-badge-status" class="font-label text-label-sm text-light-secondary" data-design-text-token="label-sm">In Progress</span>
+              <h3 id="modal-badge-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Golden Compass</h3>
+            </div>
+          </div>
+          <button type="button" id="close-badge-modal" aria-label="Close badge details" class="w-9 h-9 rounded-full bg-light-surface-container text-light-on-surface-variant hover:bg-light-surface-container-high flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <p id="modal-badge-desc" class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+          Complete all 7 World Continents Atlas regions using letters A–I without hints.
+        </p>
+
+        <div class="p-gutter-md rounded-md bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between">
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Milestone Status</span>
+          <span id="modal-badge-meta" class="font-mono text-mono-sm text-light-on-surface tabular-nums" data-design-text-token="mono-sm">5 / 7 regions · 78%</span>
+        </div>
+
+        <div class="flex items-center justify-end gap-gutter-sm">
+          <button type="button" id="modal-cancel-btn" class="px-gutter-md h-10 rounded-md bg-light-surface-container text-light-on-surface font-label text-label-lg hover:bg-light-surface-container-high">
+            <span data-design-text-token="label-lg">Close</span>
+          </button>
+          <a id="modal-action-link" href="../daily-challenge/DailyChallenge.html" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg h-10 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">brush</span>
+            <span id="modal-action-label" data-design-text-token="label-lg">Open Challenge</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const badgeDetails = {
+        'golden-compass': {
+          title: 'Golden Compass',
+          status: 'In Progress · Maps & Atlases',
+          icon: 'explore',
+          unlocked: false,
+          desc: 'Complete all 7 World Continents Atlas regions using letters A–I without hints to unlock this cartographer seal.',
+          meta: '5 / 7 regions · 78%',
+          href: '../daily-challenge/DailyChallenge.html',
+          cta: 'Open Challenge'
+        },
+        'coastal-cartographer': {
+          title: 'Coastal Cartographer',
+          status: 'Unlocked · Maps & Atlases',
+          icon: 'map',
+          unlocked: true,
+          desc: 'Finished the Coastal Harbor Map with every shoreline letter filled cleanly.',
+          meta: 'Earned Dec 21, 2026',
+          href: '../painting-studio/PaintingStudio.html',
+          cta: 'Repaint in Studio'
+        },
+        'alpine-explorer': {
+          title: 'Alpine Explorer',
+          status: 'Unlocked · Nature & Wildlife',
+          icon: 'forest',
+          unlocked: true,
+          desc: 'Painted the Alpine Woodland & Deer canvas using sage and warm ochre pigments.',
+          meta: 'Earned Dec 22, 2026',
+          href: '../painting-studio/PaintingStudio.html',
+          cta: 'Repaint in Studio'
+        },
+        'lantern-keeper': {
+          title: 'Lantern Keeper',
+          status: 'Unlocked · Festives',
+          icon: 'celebration',
+          unlocked: true,
+          desc: 'Lit every courtyard diya and sky lantern in the Festive Night scene.',
+          meta: 'Earned Dec 23, 2026',
+          href: '../painting-studio/PaintingStudio.html',
+          cta: 'Repaint in Studio'
+        },
+        'reef-guardian': {
+          title: 'Reef Guardian',
+          status: 'Unlocked · Nature & Wildlife',
+          icon: 'water',
+          unlocked: true,
+          desc: 'Completed the Coral Reef Sea Turtle study with clean letter transitions.',
+          meta: 'Earned Dec 24, 2026',
+          href: '../painting-studio/PaintingStudio.html',
+          cta: 'Repaint in Studio'
+        },
+        'alphabet-master': {
+          title: 'Alphabet A–H Master',
+          status: 'Unlocked · Alphabet Mastery',
+          icon: 'spellcheck',
+          unlocked: true,
+          desc: 'Mastered pigment letters A through H across four distinct theme packs.',
+          meta: 'Earned Dec 25, 2026',
+          href: '../theme-gallery/ThemeGallery.html',
+          cta: 'Browse Packs'
+        },
+        'savanna-sunset': {
+          title: 'Savanna Sunset',
+          status: 'In Progress · Nature & Wildlife',
+          icon: 'pets',
+          unlocked: false,
+          desc: 'Finish the Savanna Elephant & Acacia horizon using warm terracotta and golden ochre tones.',
+          meta: '3 / 5 scenes · 60%',
+          href: '../theme-gallery/ThemeGallery.html',
+          cta: 'Open Pack'
+        },
+        'full-aj-collector': {
+          title: 'Full A–J Collector',
+          status: 'In Progress · Alphabet Mastery',
+          icon: 'workspace_premium',
+          unlocked: false,
+          desc: 'Complete all 10 alphabet pigment letters including I and J in any studio pack.',
+          meta: '8 / 10 letters · 80%',
+          href: '../daily-challenge/DailyChallenge.html',
+          cta: 'Finish I & J'
+        }
+      };
+
+      const chips = document.querySelectorAll('.filter-chip');
+      const cards = document.querySelectorAll('.badge-card');
+      const countEl = document.getElementById('visible-badge-count');
+
+      chips.forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const filter = chip.getAttribute('data-filter');
+          chips.forEach((c) => {
+            c.classList.remove('bg-light-primary', 'text-light-on-primary');
+            c.classList.add('bg-light-surface-container-lowest', 'border', 'border-light-outline-variant', 'text-light-on-surface-variant');
+          });
+          chip.classList.add('bg-light-primary', 'text-light-on-primary');
+          chip.classList.remove('bg-light-surface-container-lowest', 'border', 'border-light-outline-variant', 'text-light-on-surface-variant');
+
+          let visible = 0;
+          cards.forEach((card) => {
+            const matches = filter === 'all' || card.getAttribute('data-category') === filter;
+            card.hidden = !matches;
+            if (matches) visible++;
+          });
+          countEl.textContent = `Showing ${visible} of ${cards.length} badges`;
+        });
+      });
+
+      const modal = document.getElementById('badge-modal');
+      const modalTitle = document.getElementById('modal-badge-title');
+      const modalStatus = document.getElementById('modal-badge-status');
+      const modalIcon = document.getElementById('modal-badge-icon');
+      const modalIconWrap = document.getElementById('modal-badge-icon-wrap');
+      const modalDesc = document.getElementById('modal-badge-desc');
+      const modalMeta = document.getElementById('modal-badge-meta');
+      const modalLink = document.getElementById('modal-action-link');
+      const modalLabel = document.getElementById('modal-action-label');
+
+      function closeModal() {
+        modal.hidden = true;
+      }
+
+      cards.forEach((card) => {
+        card.addEventListener('click', () => {
+          const data = badgeDetails[card.getAttribute('data-badge-id')];
+          if (!data) return;
+          modalTitle.textContent = data.title;
+          modalStatus.textContent = data.status;
+          modalIcon.textContent = data.icon;
+          modalDesc.textContent = data.desc;
+          modalMeta.textContent = data.meta;
+          modalLink.href = data.href;
+          modalLabel.textContent = data.cta;
+
+          if (data.unlocked) {
+            modalIconWrap.className = 'w-12 h-12 rounded-full bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0';
+            modalIcon.style.fontVariationSettings = "'FILL' 1";
+          } else {
+            modalIconWrap.className = 'w-12 h-12 rounded-full bg-light-surface-container text-light-primary border border-light-outline-variant flex items-center justify-center shrink-0';
+            modalIcon.style.fontVariationSettings = "'FILL' 0";
+          }
+          modal.hidden = false;
+        });
+      });
+
+      document.getElementById('close-badge-modal').addEventListener('click', closeModal);
+      document.getElementById('modal-cancel-btn').addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modal.hidden) closeModal();
+      });
+    })();
+  </script>
+
+
+</body></html>

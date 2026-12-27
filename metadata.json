@@ -1,0 +1,6 @@
+{
+  "name": "ColorQuest Atlas",
+  "description": "An interactive paint-by-numbers coloring studio featuring storybook maps, cosmic scenes, fantasy castles, vintage travel, botanical art, wildlife, and festive scenes with custom pigment palettes, daily challenges, and collectible badges.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

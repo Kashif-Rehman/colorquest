@@ -1,0 +1,809 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ColorQuest Atlas — Painting Studio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="05148fbcaf8daa3b===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#A13516',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#C24D2C',
+        'light-on-primary-container': '#FFF8F6',
+        'light-secondary': '#0B6B50',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#9EF0CD',
+        'light-on-secondary-container': '#147054',
+        'light-tertiary': '#00627E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#007C9F',
+        'light-on-tertiary-container': '#F3FAFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FDF9F1',
+        'light-on-background': '#1C1C17',
+        'light-surface': '#FDF9F1',
+        'light-surface-dim': '#DDDAD2',
+        'light-surface-bright': '#FDF9F1',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F7F3EB',
+        'light-surface-container': '#F1EDE6',
+        'light-surface-container-high': '#ECE8E0',
+        'light-surface-container-highest': '#E6E2DA',
+        'light-on-surface': '#1C1C17',
+        'light-surface-variant': '#FCDBD3',
+        'light-on-surface-variant': '#58423C',
+        'light-outline': '#8B716A',
+        'light-outline-variant': '#DFC0B8',
+        'light-inverse-surface': '#31302B',
+        'light-inverse-on-surface': '#F4F0E8',
+        'light-inverse-primary': '#FFB5A1',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#FFB5A1',
+        'dark-on-primary': '#601400',
+        'dark-primary-container': '#C24D2C',
+        'dark-on-primary-container': '#FFF8F6',
+        'dark-secondary': '#85D7B5',
+        'dark-on-secondary': '#003828',
+        'dark-secondary-container': '#00664B',
+        'dark-on-secondary-container': '#8FE1BF',
+        'dark-tertiary': '#79D1F8',
+        'dark-on-tertiary': '#003546',
+        'dark-tertiary-container': '#007C9F',
+        'dark-on-tertiary-container': '#F3FAFF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#14130F',
+        'dark-on-background': '#E6E2DA',
+        'dark-surface': '#14130F',
+        'dark-surface-dim': '#14130F',
+        'dark-surface-bright': '#3A3934',
+        'dark-surface-container-lowest': '#0F0E0A',
+        'dark-surface-container-low': '#1C1C17',
+        'dark-surface-container': '#20201B',
+        'dark-surface-container-high': '#2B2A25',
+        'dark-surface-container-highest': '#363530',
+        'dark-on-surface': '#E6E2DA',
+        'dark-surface-variant': '#58423C',
+        'dark-on-surface-variant': '#DFC0B8',
+        'dark-outline': '#A68B83',
+        'dark-outline-variant': '#58423C',
+        'dark-inverse-surface': '#E6E2DA',
+        'dark-inverse-on-surface': '#31302B',
+        'dark-inverse-primary': '#A73A1A',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Fredoka"', 'sans-serif'],
+        'headline': ['"Fredoka"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .paint-region {
+      cursor: pointer;
+      transition: fill 180ms cubic-bezier(0.2, 0, 0, 1), opacity 100ms ease-out, stroke-width 120ms ease-out;
+    }
+    .paint-region:hover {
+      opacity: 0.88;
+    }
+    .paint-region.target-highlight {
+      stroke: #A13516;
+      stroke-width: 4;
+    }
+    .alpha-label {
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 600;
+      font-size: 16px;
+      fill: #58423C;
+      pointer-events: none;
+      text-anchor: middle;
+      dominant-baseline: central;
+      transition: opacity 180ms ease-out;
+    }
+    .alpha-label.painted {
+      opacity: 0.18;
+    }
+    .studio-shadow {
+      box-shadow: 0 8px 24px rgba(28, 28, 23, 0.06);
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased selection:bg-light-surface-variant">
+  <div class="min-h-screen flex flex-col max-w-7xl mx-auto px-page-margin pt-gutter-md pb-24 gap-gutter-md">
+
+    <!-- Shared App Shell Header -->
+    <header class="flex flex-wrap items-center justify-between gap-gutter-md bg-light-surface-container-low border border-light-outline-variant rounded-lg px-gutter-lg py-gutter-sm">
+      <!-- Brand -->
+      <div class="flex items-center gap-gutter-sm">
+        <div class="w-10 h-10 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">palette</span>
+        </div>
+        <div class="flex flex-col">
+          <h1 class="font-headline text-headline-md text-light-on-surface leading-tight" data-design-text-token="headline-md">ColorQuest Atlas</h1>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Paint by Alphabets</span>
+        </div>
+      </div>
+
+      <!-- Primary Shell Navigation -->
+      <nav aria-label="Primary studio navigation" class="inline-flex items-center gap-gutter-xs p-gutter-xs bg-light-surface-container rounded-full border border-light-outline-variant">
+        <a href="../painting-studio/PaintingStudio.html" aria-current="page" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">brush</span>
+          <span data-design-text-token="label-lg">Studio</span>
+        </a>
+        <a href="../theme-gallery/ThemeGallery.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">grid_view</span>
+          <span data-design-text-token="label-lg">Theme Gallery</span>
+        </a>
+        <a href="../my-artworks/MyArtworks.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">collections</span>
+          <span data-design-text-token="label-lg">My Artworks</span>
+        </a>
+      </nav>
+
+      <!-- Studio Actions -->
+      <div class="flex items-center gap-gutter-sm">
+        <div class="inline-flex items-center gap-gutter-xs px-gutter-md h-10 bg-light-secondary-container text-light-on-secondary-container rounded-full border border-light-outline-variant">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">auto_awesome</span>
+          <span id="progress-label" class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">0 / 12 · 0%</span>
+        </div>
+
+        <button id="btn-undo" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Undo last stroke" title="Undo" class="inline-flex items-center justify-center w-10 h-10 bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant rounded-md hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary active:scale-95 transition-colors duration-state-change ease-state-change disabled:opacity-40">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">undo</span>
+        </button>
+
+        <button id="btn-clear" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-xs h-10 px-gutter-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant rounded-md font-label text-label-lg hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary active:scale-95 transition-colors duration-state-change ease-state-change">
+          <span data-design-text-token="label-lg">Clear</span>
+        </button>
+
+        <button id="btn-save" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-xs h-10 px-gutter-lg bg-light-primary text-light-on-primary rounded-md font-label text-label-lg shadow-sm hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 active:scale-95 transition-transform duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">check_circle</span>
+          <span data-design-text-token="label-lg">Save Painting</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Dominant Canvas Workspace -->
+    <main class="flex-1 flex flex-col gap-gutter-md">
+      <section id="canvas-stage" aria-label="Interactive paint by alphabet canvas" class="relative flex-1 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg studio-shadow p-gutter-lg flex flex-col items-center justify-center gap-gutter-md">
+        <!-- Scene Header & Category Switcher Bar -->
+        <div class="w-full flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex flex-col">
+            <h2 id="scene-title" class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Coastal Archipelago Map</h2>
+            <span id="scene-subtitle" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Select a letter pigment below and tap matching regions on the canvas</span>
+          </div>
+
+          <!-- Category Tabs (from Component Kit: tabs-with-icon) -->
+          <div data-component-id="tabs-with-icon" data-component-type="tabs" data-component-variant="with-icon">
+            <div role="tablist" aria-label="Painting themes" class="inline-flex items-center gap-gutter-xs p-gutter-xs bg-light-surface-container rounded-full border border-light-outline-variant">
+              <button role="tab" id="tab-map" data-theme="map" aria-selected="true" tabindex="0" class="theme-tab inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary text-light-on-secondary font-label text-label-lg transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">map</span>
+                <span data-design-text-token="label-lg">Map</span>
+              </button>
+              <button role="tab" id="tab-nature" data-theme="nature" aria-selected="false" tabindex="-1" class="theme-tab inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high font-label text-label-lg transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">forest</span>
+                <span data-design-text-token="label-lg">Nature</span>
+              </button>
+              <button role="tab" id="tab-festives" data-theme="festives" aria-selected="false" tabindex="-1" class="theme-tab inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high font-label text-label-lg transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">celebration</span>
+                <span data-design-text-token="label-lg">Festives</span>
+              </button>
+              <button role="tab" id="tab-animals" data-theme="animals" aria-selected="false" tabindex="-1" class="theme-tab inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high font-label text-label-lg transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">pets</span>
+                <span data-design-text-token="label-lg">Animals</span>
+              </button>
+              <button role="tab" id="tab-archipelago" data-theme="archipelago" aria-selected="false" tabindex="-1" class="theme-tab inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high font-label text-label-lg transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">sailing</span>
+                <span data-design-text-token="label-lg">Archipelago</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs bg-light-surface-container-low border border-light-outline-variant rounded-full">
+            <span class="material-symbols-outlined text-body-md text-light-secondary" aria-hidden="true">near_me</span>
+            <span id="region-hover-label" class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Hover a region</span>
+          </div>
+        </div>
+
+        <!-- Interactive SVG + Brush Canvas Wrapper -->
+        <div id="artboard-wrapper" class="relative w-full max-w-4xl aspect-[16/10] bg-light-surface-container-lowest rounded-md border border-light-outline-variant overflow-hidden select-none">
+
+          <!-- SCENE 1: MAP (Coastal Archipelago Map) -->
+          <svg id="svg-map" viewBox="0 0 960 600" class="scene-svg w-full h-full block" role="img" aria-label="Coastal Archipelago Map paint by alphabet scene">
+            <!-- Sea Background (C) -->
+            <rect class="paint-region" data-letter="C" data-name="Azure Harbor Sea" x="0" y="0" width="960" height="600" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></rect>
+            <!-- Decorative Wave Lines -->
+            <path d="M 40,295 Q 65,285 90,295 T 140,295 M 620,515 Q 650,505 680,515 T 740,515 M 370,70 Q 395,60 420,70 T 470,70" fill="none" stroke="#8B716A" stroke-width="2" stroke-linecap="round" opacity="0.5" pointer-events="none"></path>
+
+            <!-- Compass Rose (F / A) -->
+            <circle class="paint-region" data-letter="F" data-name="Compass Ring" cx="105" cy="105" r="54" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></circle>
+            <polygon class="paint-region" data-letter="A" data-name="Compass Star" points="105,58 118,92 152,105 118,118 105,152 92,118 58,105 92,92" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+
+            <!-- North Archipelago Island (D) -->
+            <path class="paint-region" data-letter="D" data-name="Emerald North Island" d="M 215,135 C 245,78 360,68 430,108 C 485,140 475,222 415,248 C 350,275 245,252 208,198 C 192,175 198,155 215,135 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="3"></path>
+            <!-- Island Pine Grove (B) -->
+            <polygon class="paint-region" data-letter="B" data-name="Western Pine" points="285,120 322,185 248,185" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+            <polygon class="paint-region" data-letter="B" data-name="Eastern Pine" points="355,112 396,190 314,190" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+
+            <!-- Mainland Continent (F) -->
+            <path class="paint-region" data-letter="F" data-name="Sunlit Mainland" d="M 525,35 L 925,35 L 925,455 C 840,470 785,420 735,375 C 685,330 620,350 580,290 C 545,235 585,175 540,125 C 505,85 508,52 525,35 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="3"></path>
+            <!-- Winding Mainland River (C) -->
+            <path class="paint-region" data-letter="C" data-name="Silver River" d="M 730,35 C 710,120 770,185 725,260 C 695,310 730,350 735,375 L 765,395 C 755,345 725,310 755,260 C 800,185 740,120 760,35 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></path>
+            <!-- Terracotta Mountain Peaks (A / G) -->
+            <polygon class="paint-region" data-letter="A" data-name="Terracotta Peak" points="595,215 660,115 725,215" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+            <polygon class="paint-region" data-letter="G" data-name="Ochre Ridge" points="785,245 848,135 908,245" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+
+            <!-- Beacon Isle (D) -->
+            <path class="paint-region" data-letter="D" data-name="Beacon Isle" d="M 115,365 C 175,320 295,330 345,388 C 388,438 358,528 275,542 C 188,558 98,505 92,435 C 88,398 95,380 115,365 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="3"></path>
+            <!-- Lighthouse (E / H) -->
+            <polygon class="paint-region" data-letter="E" data-name="Lighthouse Tower" points="204,445 242,445 234,352 212,352" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+            <rect class="paint-region" data-letter="H" data-name="Lighthouse Lantern" x="208" y="330" width="30" height="22" rx="4" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></rect>
+
+            <!-- Explorer Ship (G / E) -->
+            <path class="paint-region" data-letter="G" data-name="Ship Hull" d="M 435,435 L 585,435 L 558,472 L 462,472 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></path>
+            <polygon class="paint-region" data-letter="E" data-name="Mainsail" points="512,320 512,422 578,422" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+            <polygon class="paint-region" data-letter="A" data-name="Jib Sail" points="498,342 448,422 498,422" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+
+            <!-- Sea Route Dashed Line -->
+            <path d="M 355,455 Q 405,490 442,460 M 588,452 Q 675,435 728,378" fill="none" stroke="#8B716A" stroke-width="3" stroke-dasharray="8 8" stroke-linecap="round" pointer-events="none"></path>
+
+            <!-- Alphabet Labels -->
+            <text class="alpha-label" x="480" y="545">C</text>
+            <text class="alpha-label" x="105" y="105">A</text>
+            <text class="alpha-label" x="105" y="65">F</text>
+            <text class="alpha-label" x="335" y="220">D</text>
+            <text class="alpha-label" x="285" y="162">B</text>
+            <text class="alpha-label" x="355" y="162">B</text>
+            <text class="alpha-label" x="645" y="305">F</text>
+            <text class="alpha-label" x="742" y="215">C</text>
+            <text class="alpha-label" x="660" y="182">A</text>
+            <text class="alpha-label" x="846" y="210">G</text>
+            <text class="alpha-label" x="225" y="495">D</text>
+            <text class="alpha-label" x="223" y="405">E</text>
+            <text class="alpha-label" x="223" y="341">H</text>
+            <text class="alpha-label" x="510" y="454">G</text>
+            <text class="alpha-label" x="536" y="390">E</text>
+            <text class="alpha-label" x="480" y="398">A</text>
+          </svg>
+
+          <!-- SCENE 2: NATURE (Alpine Woodland & Deer) -->
+          <svg id="svg-nature" viewBox="0 0 960 600" class="scene-svg w-full h-full block hidden" role="img" aria-label="Alpine Woodland and Deer paint by alphabet scene">
+            <!-- Sky (C) -->
+            <rect class="paint-region" data-letter="C" data-name="Morning Sky" x="0" y="0" width="960" height="390" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></rect>
+            <!-- Sun (H) -->
+            <circle class="paint-region" data-letter="H" data-name="Golden Sun" cx="780" cy="110" r="54" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></circle>
+            <!-- Distant Alpine Ridge (D) -->
+            <path class="paint-region" data-letter="D" data-name="Misty Ridge" d="M 0,315 Q 200,195 450,285 T 960,260 L 960,400 L 0,400 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></path>
+            <!-- Rolling Meadow (B) -->
+            <path class="paint-region" data-letter="B" data-name="Wildflower Meadow" d="M 0,380 Q 300,348 600,385 T 960,375 L 960,600 L 0,600 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></path>
+            <!-- Winding Stream (C) -->
+            <path class="paint-region" data-letter="C" data-name="Alpine Stream" d="M 485,380 C 565,435 435,495 545,600 L 665,600 C 555,495 655,435 555,382 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></path>
+            <!-- Layered Pine Trees (B / D / G) -->
+            <polygon class="paint-region" data-letter="B" data-name="Tall Pine" points="145,130 220,340 70,340" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+            <rect class="paint-region" data-letter="G" data-name="Pine Trunk" x="133" y="340" width="24" height="58" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></rect>
+            <polygon class="paint-region" data-letter="D" data-name="Cedar Tree" points="258,185 322,355 194,355" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+            <!-- Woodland Deer (A / F) -->
+            <path class="paint-region" data-letter="A" data-name="Deer Body" d="M 350,395 C 350,342 438,336 458,376 L 464,468 L 438,468 L 432,418 L 385,418 L 380,468 L 354,468 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="3"></path>
+            <path class="paint-region" data-letter="F" data-name="Deer Head" d="M 420,350 L 446,272 C 462,262 488,270 494,290 C 496,304 478,312 464,312 L 456,370 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="3"></path>
+            <path d="M 455,270 L 445,232 M 450,250 L 432,243 M 468,270 L 480,232 M 474,250 L 492,243" fill="none" stroke="#31302B" stroke-width="3" stroke-linecap="round" pointer-events="none"></path>
+            <!-- Autumn Birch Tree (H / F) -->
+            <circle class="paint-region" data-letter="H" data-name="Birch Canopy" cx="812" cy="265" r="74" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></circle>
+            <rect class="paint-region" data-letter="F" data-name="Birch Trunk" x="800" y="335" width="24" height="82" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></rect>
+
+            <!-- Alphabet Labels -->
+            <text class="alpha-label" x="480" y="105">C</text>
+            <text class="alpha-label" x="780" y="110">H</text>
+            <text class="alpha-label" x="560" y="295">D</text>
+            <text class="alpha-label" x="220" y="485">B</text>
+            <text class="alpha-label" x="565" y="510">C</text>
+            <text class="alpha-label" x="145" y="265">B</text>
+            <text class="alpha-label" x="145" y="368">G</text>
+            <text class="alpha-label" x="258" y="295">D</text>
+            <text class="alpha-label" x="405" y="390">A</text>
+            <text class="alpha-label" x="462" y="292">F</text>
+            <text class="alpha-label" x="812" y="265">H</text>
+            <text class="alpha-label" x="812" y="376">F</text>
+          </svg>
+
+          <!-- SCENE 3: FESTIVES (Lantern & Diya Celebration) -->
+          <svg id="svg-festives" viewBox="0 0 960 600" class="scene-svg w-full h-full block hidden" role="img" aria-label="Festive Lanterns paint by alphabet scene">
+            <!-- Evening Backdrop (G) -->
+            <rect class="paint-region" data-letter="G" data-name="Evening Sky" x="0" y="0" width="960" height="600" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></rect>
+            <!-- Decorative Archway (A) -->
+            <path class="paint-region" data-letter="A" data-name="Festival Archway" d="M 140,560 L 140,220 C 140,90 820,90 820,220 L 820,560 L 760,560 L 760,235 C 760,150 200,150 200,235 L 200,560 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></path>
+            <!-- Hanging Lanterns (E / H / A) -->
+            <line x1="300" y1="145" x2="300" y2="195" stroke="#31302B" stroke-width="3" pointer-events="none"></line>
+            <ellipse class="paint-region" data-letter="E" data-name="Coral Lantern" cx="300" cy="258" rx="54" ry="64" fill="#FAF6EE" stroke="#31302B" stroke-width="3"></ellipse>
+            <rect class="paint-region" data-letter="H" data-name="Lantern Crown" x="275" y="188" width="50" height="14" rx="4" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></rect>
+
+            <line x1="480" y1="125" x2="480" y2="180" stroke="#31302B" stroke-width="3" pointer-events="none"></line>
+            <ellipse class="paint-region" data-letter="H" data-name="Grand Gold Lantern" cx="480" cy="260" rx="68" ry="80" fill="#FAF6EE" stroke="#31302B" stroke-width="3"></ellipse>
+            <rect class="paint-region" data-letter="A" data-name="Grand Crown" x="448" y="174" width="64" height="16" rx="4" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></rect>
+
+            <line x1="660" y1="145" x2="660" y2="195" stroke="#31302B" stroke-width="3" pointer-events="none"></line>
+            <ellipse class="paint-region" data-letter="E" data-name="Right Lantern" cx="660" cy="258" rx="54" ry="64" fill="#FAF6EE" stroke="#31302B" stroke-width="3"></ellipse>
+            <rect class="paint-region" data-letter="H" data-name="Right Crown" x="635" y="188" width="50" height="14" rx="4" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></rect>
+
+            <!-- Celebration Table (F) -->
+            <rect class="paint-region" data-letter="F" data-name="Celebration Table" x="210" y="475" width="540" height="65" rx="10" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></rect>
+            <!-- Clay Diya & Flame (A / H) -->
+            <path class="paint-region" data-letter="A" data-name="Clay Diya Bowl" d="M 410,435 C 420,475 540,475 550,435 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="3"></path>
+            <path class="paint-region" data-letter="H" data-name="Warm Flame" d="M 480,365 C 505,400 500,435 480,435 C 460,435 455,400 480,365 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></path>
+            <!-- Starbursts (H / C) -->
+            <polygon class="paint-region" data-letter="H" data-name="Firework Star" points="105,120 116,145 142,148 122,165 128,190 105,176 82,190 88,165 68,148 94,145" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+            <polygon class="paint-region" data-letter="C" data-name="Sparkle Star" points="855,120 866,145 892,148 872,165 878,190 855,176 832,190 838,165 818,148 844,145" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+
+            <!-- Alphabet Labels -->
+            <text class="alpha-label" x="480" y="65">G</text>
+            <text class="alpha-label" x="480" y="135">A</text>
+            <text class="alpha-label" x="300" y="258">E</text>
+            <text class="alpha-label" x="480" y="260">H</text>
+            <text class="alpha-label" x="660" y="258">E</text>
+            <text class="alpha-label" x="480" y="508">F</text>
+            <text class="alpha-label" x="480" y="454">A</text>
+            <text class="alpha-label" x="480" y="408">H</text>
+            <text class="alpha-label" x="105" y="158">H</text>
+            <text class="alpha-label" x="855" y="158">C</text>
+          </svg>
+
+          <!-- SCENE 4: ANIMALS (Coral Reef Turtle) -->
+          <svg id="svg-animals" viewBox="0 0 960 600" class="scene-svg w-full h-full block hidden" role="img" aria-label="Coral Reef Turtle paint by alphabet scene">
+            <!-- Lagoon Water (C) -->
+            <rect class="paint-region" data-letter="C" data-name="Lagoon Water" x="0" y="0" width="960" height="600" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></rect>
+            <!-- Sandy Seabed (F) -->
+            <path class="paint-region" data-letter="F" data-name="Sandy Seabed" d="M 0,480 Q 240,445 480,480 T 960,465 L 960,600 L 0,600 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></path>
+            <!-- Branching Coral (E) -->
+            <path class="paint-region" data-letter="E" data-name="Branching Coral" d="M 110,490 L 110,365 C 110,340 140,340 140,365 L 140,420 L 175,375 C 190,355 215,375 198,395 L 160,445 L 160,490 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></path>
+            <!-- Ocean Kelp (B) -->
+            <path class="paint-region" data-letter="B" data-name="Ocean Kelp" d="M 790,485 C 765,425 825,380 795,315 C 780,285 815,265 825,295 C 845,355 795,410 830,485 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></path>
+            <!-- Turtle Head & Flippers (D) -->
+            <path class="paint-region" data-letter="D" data-name="Turtle Head" d="M 605,275 C 645,250 700,265 705,300 C 708,330 660,345 615,325 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="3"></path>
+            <circle cx="672" cy="292" r="6" fill="#31302B" pointer-events="none"></circle>
+            <path class="paint-region" data-letter="D" data-name="Front Flipper" d="M 480,345 C 510,405 565,435 585,405 C 598,382 555,345 520,330 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="3"></path>
+            <path class="paint-region" data-letter="D" data-name="Back Flipper" d="M 335,345 C 315,395 350,420 375,395 C 390,378 380,350 365,335 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="3"></path>
+            <!-- Turtle Shell Rim (B) -->
+            <ellipse class="paint-region" data-letter="B" data-name="Shell Rim" cx="465" cy="285" rx="150" ry="105" fill="#FAF6EE" stroke="#31302B" stroke-width="3"></ellipse>
+            <!-- Shell Scutes (A / H) -->
+            <polygon class="paint-region" data-letter="A" data-name="Center Scute" points="465,220 520,255 500,320 430,320 410,255" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+            <polygon class="paint-region" data-letter="H" data-name="Top Scute" points="410,255 465,220 520,255 495,205 435,205" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+            <polygon class="paint-region" data-letter="H" data-name="Left Scute" points="355,285 410,255 430,320 375,330" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+            <polygon class="paint-region" data-letter="H" data-name="Right Scute" points="520,255 575,285 555,330 500,320" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+
+            <!-- Alphabet Labels -->
+            <text class="alpha-label" x="180" y="120">C</text>
+            <text class="alpha-label" x="480" y="540">F</text>
+            <text class="alpha-label" x="132" y="445">E</text>
+            <text class="alpha-label" x="808" y="385">B</text>
+            <text class="alpha-label" x="645" y="302">D</text>
+            <text class="alpha-label" x="540" y="382">D</text>
+            <text class="alpha-label" x="358" y="378">D</text>
+            <text class="alpha-label" x="465" y="355">B</text>
+            <text class="alpha-label" x="465" y="275">A</text>
+            <text class="alpha-label" x="465" y="222">H</text>
+            <text class="alpha-label" x="392" y="298">H</text>
+            <text class="alpha-label" x="536" y="298">H</text>
+          </svg>
+
+          <!-- SCENE 5: ARCHIPELAGO (Tropical Archipelago Map) -->
+          <svg id="svg-archipelago" viewBox="0 0 960 600" class="scene-svg w-full h-full block hidden" role="img" aria-label="Tropical Archipelago paint by alphabet map">
+            <!-- Open Ocean (C) -->
+            <rect class="paint-region" data-letter="C" data-name="Open Sea" x="0" y="0" width="960" height="600" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></rect>
+            <!-- Shallow Lagoon Ring (D) -->
+            <ellipse class="paint-region" data-letter="D" data-name="Coral Lagoon" cx="490" cy="310" rx="340" ry="205" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5" stroke-dasharray="10 6"></ellipse>
+            <!-- Main Treasure Island Shore (F) -->
+            <path class="paint-region" data-letter="F" data-name="Golden Beach" d="M 300,260 C 330,175 490,155 595,210 C 680,255 660,395 545,425 C 420,455 265,375 300,260 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="3"></path>
+            <!-- Emerald Jungle Interior (B) -->
+            <path class="paint-region" data-letter="B" data-name="Emerald Jungle" d="M 355,265 C 385,205 505,195 565,245 C 615,285 575,370 495,385 C 415,398 335,335 355,265 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></path>
+            <!-- Volcano Peak (A) -->
+            <polygon class="paint-region" data-letter="A" data-name="Volcano Ridge" points="470,195 540,295 400,295" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+            <!-- West Coral Atoll (E) -->
+            <path class="paint-region" data-letter="E" data-name="West Atoll" d="M 145,215 C 185,175 245,195 240,250 C 235,305 165,315 135,275 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></path>
+            <!-- South Palm Isle (B) -->
+            <ellipse class="paint-region" data-letter="B" data-name="Palm Isle" cx="255" cy="455" rx="75" ry="44" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></ellipse>
+            <!-- East Sandbar (F) -->
+            <ellipse class="paint-region" data-letter="F" data-name="East Sandbar" cx="765" cy="375" rx="68" ry="42" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></ellipse>
+            <!-- Sailing Galleon Hull & Sail (G / H) -->
+            <path class="paint-region" data-letter="G" data-name="Explorer Ship" d="M 675,165 L 775,165 L 755,200 L 695,200 Z" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></path>
+            <polygon class="paint-region" data-letter="H" data-name="Main Sail" points="725,95 770,155 725,155" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></polygon>
+            <!-- Compass Rose (H) -->
+            <circle class="paint-region" data-letter="H" data-name="Compass Rose" cx="120" cy="495" r="46" fill="#FAF6EE" stroke="#31302B" stroke-width="2.5"></circle>
+            <!-- Dotted Sea Route -->
+            <path d="M 240,250 Q 320,160 470,195 M 595,330 Q 680,350 765,375" fill="none" stroke="#31302B" stroke-width="2.5" stroke-dasharray="7 7" pointer-events="none"></path>
+
+            <!-- Alphabet Labels -->
+            <text class="alpha-label" x="140" y="95">C</text>
+            <text class="alpha-label" x="490" y="135">D</text>
+            <text class="alpha-label" x="595" y="340">F</text>
+            <text class="alpha-label" x="440" y="345">B</text>
+            <text class="alpha-label" x="470" y="262">A</text>
+            <text class="alpha-label" x="188" y="248">E</text>
+            <text class="alpha-label" x="255" y="455">B</text>
+            <text class="alpha-label" x="765" y="375">F</text>
+            <text class="alpha-label" x="725" y="184">G</text>
+            <text class="alpha-label" x="742" y="135">H</text>
+            <text class="alpha-label" x="120" y="495">H</text>
+          </svg>
+
+          <!-- Freehand Brush Overlay Canvas -->
+          <canvas id="brush-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+        </div>
+      </section>
+
+      <!-- Bottom Alphabet Pigment & Tool Tray -->
+      <section aria-label="Painting tools and alphabet color palette" class="bg-light-surface-container-low border border-light-outline-variant rounded-lg px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+
+        <!-- Tool Selector & Mode -->
+        <div class="flex items-center gap-gutter-sm">
+          <button id="tool-bucket" data-tool="bucket" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" aria-pressed="true" class="tool-btn inline-flex items-center gap-gutter-xs h-10 px-gutter-md bg-light-primary text-light-on-primary rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">format_color_fill</span>
+            <span data-design-text-token="label-lg">Fill</span>
+          </button>
+
+          <button id="tool-brush" data-tool="brush" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" aria-pressed="false" class="tool-btn inline-flex items-center gap-gutter-xs h-10 px-gutter-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant rounded-md font-label text-label-lg hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">brush</span>
+            <span data-design-text-token="label-lg">Brush</span>
+          </button>
+
+          <button id="tool-eraser" data-tool="eraser" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" aria-pressed="false" class="tool-btn inline-flex items-center gap-gutter-xs h-10 px-gutter-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant rounded-md font-label text-label-lg hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">ink_eraser</span>
+            <span data-design-text-token="label-lg">Eraser</span>
+          </button>
+
+          <!-- Mode Toggle: Alphabet Guide vs Free Color -->
+          <button id="btn-mode-toggle" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="true" type="button" class="inline-flex items-center gap-gutter-xs h-10 px-gutter-md bg-light-secondary-container text-light-on-secondary-container border border-light-secondary rounded-full font-label text-label-sm transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">sort_by_alpha</span>
+            <span id="mode-label" data-design-text-token="label-sm">Alphabet Guide: On</span>
+          </button>
+        </div>
+
+        <!-- Alphabet-Coded Pigment Swatches (A–H) -->
+        <div class="flex items-center gap-gutter-sm">
+          <div id="swatch-rack" class="flex items-center gap-gutter-sm flex-wrap" role="radiogroup" aria-label="Alphabet color swatches">
+            <!-- Swatches injected by JS -->
+          </div>
+        </div>
+
+        <!-- Auto-Paint Sample Helper -->
+        <button id="btn-auto-hint" data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-xs h-10 px-gutter-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant rounded-full font-label text-label-sm hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-body-md text-light-primary" aria-hidden="true">auto_fix_high</span>
+          <span data-design-text-token="label-sm">Complete Sample</span>
+        </button>
+      </section>
+    </main>
+
+    <!-- Save Toast Notification -->
+    <div id="save-toast" role="status" aria-live="polite" hidden class="fixed bottom-6 right-6 z-50 flex items-center gap-gutter-sm px-gutter-lg py-gutter-md bg-light-inverse-surface text-light-inverse-on-surface rounded-lg studio-shadow">
+      <span class="material-symbols-outlined text-title-lg" aria-hidden="true">verified</span>
+      <span id="save-toast-text" class="font-label text-label-lg" data-design-text-token="label-lg">Artwork saved to My Artworks!</span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const ALPHABET_SWATCHES = [
+        { letter: 'A', name: 'Terracotta', hex: '#C24D2C', darkText: false },
+        { letter: 'B', name: 'Forest Teal', hex: '#2A7F62', darkText: false },
+        { letter: 'C', name: 'Sky Lagoon', hex: '#79D1F8', darkText: true },
+        { letter: 'D', name: 'Meadow Sage', hex: '#69BB9A', darkText: true },
+        { letter: 'E', name: 'Coral Bloom', hex: '#E86A58', darkText: true },
+        { letter: 'F', name: 'Warm Sand', hex: '#E6CFA8', darkText: true },
+        { letter: 'G', name: 'Bark Brown', hex: '#7A5238', darkText: false },
+        { letter: 'H', name: 'Marigold', hex: '#F4B942', darkText: true }
+      ];
+
+      const SCENES = {
+        map: {
+          svgId: 'svg-map',
+          title: 'Coastal Archipelago Map',
+          subtitle: 'Select a letter pigment below and tap matching regions on the map'
+        },
+        nature: {
+          svgId: 'svg-nature',
+          title: 'Alpine Woodland & Deer',
+          subtitle: 'Match letters A–H to bring the meadow, stream, and deer to life'
+        },
+        festives: {
+          svgId: 'svg-festives',
+          title: 'Lantern & Diya Festival',
+          subtitle: 'Illuminate the archway, glowing lanterns, and celebration diyas'
+        },
+        animals: {
+          svgId: 'svg-animals',
+          title: 'Coral Reef Sea Turtle',
+          subtitle: 'Paint the patterned turtle shell, coral, and sandy seabed'
+        },
+        archipelago: {
+          svgId: 'svg-archipelago',
+          title: 'Tropical Archipelago Map',
+          subtitle: 'Color the treasure island, coral atoll, and sailing galleon A–H'
+        }
+      };
+
+      let activeTheme = 'map';
+      let activeSwatch = ALPHABET_SWATCHES[0];
+      let activeTool = 'bucket';
+      let alphabetGuideOn = true;
+      let undoStack = [];
+      let isDrawing = false;
+
+      const swatchRack = document.getElementById('swatch-rack');
+      const progressLabel = document.getElementById('progress-label');
+      const regionHoverLabel = document.getElementById('region-hover-label');
+      const sceneTitle = document.getElementById('scene-title');
+      const sceneSubtitle = document.getElementById('scene-subtitle');
+      const brushCanvas = document.getElementById('brush-canvas');
+      const artboardWrapper = document.getElementById('artboard-wrapper');
+      const ctx = brushCanvas.getContext('2d');
+
+      function resizeBrushCanvas() {
+        const rect = artboardWrapper.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          brushCanvas.width = rect.width;
+          brushCanvas.height = rect.height;
+        }
+      }
+      window.addEventListener('resize', resizeBrushCanvas);
+      setTimeout(resizeBrushCanvas, 50);
+
+      function highlightMatchingRegions() {
+        const svg = document.getElementById(SCENES[activeTheme].svgId);
+        svg.querySelectorAll('.paint-region').forEach((el) => {
+          el.classList.toggle('target-highlight', alphabetGuideOn && activeTool === 'bucket' && el.dataset.letter === activeSwatch.letter);
+        });
+      }
+
+      function renderSwatches() {
+        swatchRack.innerHTML = '';
+        ALPHABET_SWATCHES.forEach((swatch) => {
+          const isSelected = swatch.letter === activeSwatch.letter;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('role', 'radio');
+          btn.setAttribute('aria-label', `${swatch.letter} - ${swatch.name}`);
+          btn.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+          btn.title = `${swatch.letter} · ${swatch.name}`;
+          btn.style.backgroundColor = swatch.hex;
+          btn.style.color = swatch.darkText ? '#1C1C17' : '#FFFFFF';
+          btn.className = 'w-10 h-10 rounded-full border-2 font-headline text-title-md flex items-center justify-center transition-transform duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary ' +
+            (isSelected ? 'border-light-on-surface scale-110 ring-2 ring-light-primary ring-offset-2' : 'border-light-outline-variant hover:scale-105');
+          btn.textContent = swatch.letter;
+          btn.addEventListener('click', () => {
+            activeSwatch = swatch;
+            if (activeTool === 'eraser') setTool('bucket');
+            renderSwatches();
+            highlightMatchingRegions();
+          });
+          swatchRack.appendChild(btn);
+        });
+      }
+
+      function updateProgress() {
+        const svg = document.getElementById(SCENES[activeTheme].svgId);
+        const regions = Array.from(svg.querySelectorAll('.paint-region'));
+        const painted = regions.filter((el) => {
+          const fill = (el.style.fill || el.getAttribute('fill') || '#FAF6EE').toUpperCase();
+          return fill !== '#FAF6EE' && fill !== 'RGB(250, 246, 238)';
+        }).length;
+        const pct = regions.length ? Math.round((painted / regions.length) * 100) : 0;
+        progressLabel.textContent = `${painted} / ${regions.length} · ${pct}%`;
+      }
+
+      function setTool(tool) {
+        activeTool = tool;
+        document.querySelectorAll('.tool-btn').forEach((btn) => {
+          const isSelected = btn.dataset.tool === tool;
+          btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+          if (isSelected) {
+            btn.className = 'tool-btn inline-flex items-center gap-gutter-xs h-10 px-gutter-md bg-light-primary text-light-on-primary rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change';
+          } else {
+            btn.className = 'tool-btn inline-flex items-center gap-gutter-xs h-10 px-gutter-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant rounded-md font-label text-label-lg hover:bg-light-surface-container transition-colors duration-state-change ease-state-change';
+          }
+        });
+        if (tool === 'brush') {
+          brushCanvas.classList.remove('pointer-events-none');
+          brushCanvas.style.cursor = 'crosshair';
+        } else {
+          brushCanvas.classList.add('pointer-events-none');
+          brushCanvas.style.cursor = 'default';
+        }
+        highlightMatchingRegions();
+      }
+
+      function switchTheme(themeKey) {
+        activeTheme = themeKey;
+        const scene = SCENES[themeKey];
+        sceneTitle.textContent = scene.title;
+        sceneSubtitle.textContent = scene.subtitle;
+        regionHoverLabel.textContent = 'Hover a region';
+
+        document.querySelectorAll('.scene-svg').forEach((svg) => {
+          svg.classList.toggle('hidden', svg.id !== scene.svgId);
+        });
+
+        document.querySelectorAll('.theme-tab').forEach((tab) => {
+          const selected = tab.dataset.theme === themeKey;
+          tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+          tab.setAttribute('tabindex', selected ? '0' : '-1');
+          if (selected) {
+            tab.className = 'theme-tab inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary text-light-on-secondary font-label text-label-lg transition-colors duration-state-change ease-state-change';
+          } else {
+            tab.className = 'theme-tab inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high font-label text-label-lg transition-colors duration-state-change ease-state-change';
+          }
+        });
+
+        ctx.clearRect(0, 0, brushCanvas.width, brushCanvas.height);
+        highlightMatchingRegions();
+        updateProgress();
+      }
+
+      document.querySelectorAll('.paint-region').forEach((el) => {
+        el.addEventListener('mouseenter', () => {
+          regionHoverLabel.textContent = `${el.dataset.letter} · ${el.dataset.name || 'Region'}`;
+        });
+        el.addEventListener('click', () => {
+          if (activeTool === 'brush') return;
+          if (activeTool === 'bucket' && alphabetGuideOn && el.dataset.letter !== activeSwatch.letter) {
+            regionHoverLabel.textContent = `Match letter ${el.dataset.letter} first!`;
+            return;
+          }
+          const prevFill = el.style.fill || el.getAttribute('fill') || '#FAF6EE';
+          const nextFill = activeTool === 'eraser' ? '#FAF6EE' : activeSwatch.hex;
+          undoStack.push({ type: 'region', el, prevFill });
+          el.style.fill = nextFill;
+          updateProgress();
+        });
+      });
+
+      brushCanvas.addEventListener('pointerdown', (e) => {
+        if (activeTool !== 'brush') return;
+        isDrawing = true;
+        const rect = brushCanvas.getBoundingClientRect();
+        ctx.beginPath();
+        ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+      });
+      brushCanvas.addEventListener('pointermove', (e) => {
+        if (!isDrawing || activeTool !== 'brush') return;
+        const rect = brushCanvas.getBoundingClientRect();
+        ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+        ctx.strokeStyle = activeSwatch.hex;
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      });
+      window.addEventListener('pointerup', () => { isDrawing = false; });
+
+      document.querySelectorAll('.tool-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setTool(btn.dataset.tool));
+      });
+      document.querySelectorAll('.theme-tab').forEach((tab) => {
+        tab.addEventListener('click', () => switchTheme(tab.dataset.theme));
+      });
+
+      document.getElementById('btn-mode-toggle').addEventListener('click', () => {
+        alphabetGuideOn = !alphabetGuideOn;
+        const btn = document.getElementById('btn-mode-toggle');
+        const lbl = document.getElementById('mode-label');
+        btn.setAttribute('aria-pressed', alphabetGuideOn ? 'true' : 'false');
+        lbl.textContent = alphabetGuideOn ? 'Alphabet Guide: On' : 'Free Color: On';
+        highlightMatchingRegions();
+      });
+
+      document.getElementById('btn-undo').addEventListener('click', () => {
+        const last = undoStack.pop();
+        if (last && last.type === 'region') {
+          last.el.style.fill = last.prevFill;
+          updateProgress();
+        }
+      });
+
+      document.getElementById('btn-clear').addEventListener('click', () => {
+        const svg = document.getElementById(SCENES[activeTheme].svgId);
+        svg.querySelectorAll('.paint-region').forEach((el) => {
+          el.style.fill = '#FAF6EE';
+        });
+        ctx.clearRect(0, 0, brushCanvas.width, brushCanvas.height);
+        updateProgress();
+      });
+
+      document.getElementById('btn-auto-hint').addEventListener('click', () => {
+        const svg = document.getElementById(SCENES[activeTheme].svgId);
+        svg.querySelectorAll('.paint-region').forEach((el) => {
+          const match = ALPHABET_SWATCHES.find((s) => s.letter === el.dataset.letter);
+          if (match) el.style.fill = match.hex;
+        });
+        updateProgress();
+      });
+
+      document.getElementById('btn-save').addEventListener('click', () => {
+        const toast = document.getElementById('save-toast');
+        toast.hidden = false;
+        setTimeout(() => { toast.hidden = true; }, 2600);
+      });
+
+      renderSwatches();
+      highlightMatchingRegions();
+      updateProgress();
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private Google-authenticated user profile, preferences, streak, and active studio state for cross-device sync.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "activeSceneId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "activePaletteId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "alphabetHints": { "type": "boolean" },
+        "hideLettersAfterFill": { "type": "boolean" },
+        "gentleBrushSound": { "type": "boolean" },
+        "darkMode": { "type": "boolean" },
+        "streakDays": { "type": "integer" },
+        "lastSavedDate": { "type": "string", "maxLength": 40 },
+        "dailyCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "displayName", "email", "activeSceneId", "activePaletteId",
+        "alphabetHints", "hideLettersAfterFill", "gentleBrushSound", "darkMode",
+        "streakDays", "lastSavedDate", "dailyCompleted", "createdAt", "updatedAt"
+      ]
+    },
+    "SceneCloudSave": {
+      "title": "SceneCloudSave",
+      "description": "Compact per-scene progress record synced to the user's private Google account subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sceneId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "completedRegionIds": { "type": "array" },
+        "totalRegions": { "type": "integer" },
+        "sampleFilled": { "type": "boolean" },
+        "savedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "sceneId", "completedRegionIds", "totalRegions", "sampleFilled", "savedAt", "updatedAt"]
+    },
+    "DailyTask": {
+      "title": "DailyTask",
+      "description": "Public scheduled daily painting task managed solely by the verified studio admin.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "sceneId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 280 },
+        "rewardName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Challenging", "Hard", "Master"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dateKey", "sceneId", "title", "description", "rewardName", "difficulty", "createdAt", "updatedAt"]
+    },
+    "CatalogScene": {
+      "title": "CatalogScene",
+      "description": "Cloud-published painting map or scene added by the verified admin without updating the app binary.",
+      "type": "object",
+      "properties": {
+        "sceneId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": {
+          "type": "string",
+          "enum": ["map", "nature", "food", "interior", "culture", "animals", "festives", "space", "fantasy", "travel", "botanical", "ocean", "neon", "architecture"]
+        },
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Challenging", "Hard", "Master"] },
+        "letterRange": { "type": "string", "minLength": 3, "maxLength": 16 },
+        "description": { "type": "string", "maxLength": 280 },
+        "previewImage": { "type": "string", "maxLength": 600, "pattern": "^https://.+" },
+        "lineArtImage": { "type": "string", "maxLength": 600 },
+        "extractInkFromPreview": { "type": "boolean" },
+        "preferredPalette": { "type": "string", "maxLength": 64 },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sceneId", "title", "category", "difficulty", "letterRange", "description",
+        "previewImage", "lineArtImage", "extractInkFromPreview", "preferredPalette",
+        "published", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile containing preferences, streak, active scene/palette, and private Google email."
+    },
+    "/users/{userId}/scenes/{sceneId}": {
+      "schema": { "$ref": "#/entities/SceneCloudSave" },
+      "description": "Owner-only subcollection storing compact progress per started coloring scene."
+    },
+    "/dailyTasks/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyTask" },
+      "description": "Public daily painting task schedule keyed by YYYY-MM-DD; admin-only writes."
+    },
+    "/catalogScenes/{sceneId}": {
+      "schema": { "$ref": "#/entities/CatalogScene" },
+      "description": "Cloud-published canvases merged live into the gallery; public read for published entries, admin-only writes."
+    }
+  }
+}

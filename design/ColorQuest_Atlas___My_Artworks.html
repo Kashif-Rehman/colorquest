@@ -1,0 +1,332 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ColorQuest Atlas — My Artworks</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="05148fbcaf8daa3b===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#A13516',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#C24D2C',
+        'light-on-primary-container': '#FFF8F6',
+        'light-secondary': '#0B6B50',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#9EF0CD',
+        'light-on-secondary-container': '#147054',
+        'light-tertiary': '#00627E',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#007C9F',
+        'light-on-tertiary-container': '#F3FAFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FDF9F1',
+        'light-on-background': '#1C1C17',
+        'light-surface': '#FDF9F1',
+        'light-surface-dim': '#DDDAD2',
+        'light-surface-bright': '#FDF9F1',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F7F3EB',
+        'light-surface-container': '#F1EDE6',
+        'light-surface-container-high': '#ECE8E0',
+        'light-surface-container-highest': '#E6E2DA',
+        'light-on-surface': '#1C1C17',
+        'light-surface-variant': '#FCDBD3',
+        'light-on-surface-variant': '#58423C',
+        'light-outline': '#8B716A',
+        'light-outline-variant': '#DFC0B8',
+        'light-inverse-surface': '#31302B',
+        'light-inverse-on-surface': '#F4F0E8',
+        'light-inverse-primary': '#FFB5A1',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#FFB5A1',
+        'dark-on-primary': '#601400',
+        'dark-primary-container': '#C24D2C',
+        'dark-on-primary-container': '#FFF8F6',
+        'dark-secondary': '#85D7B5',
+        'dark-on-secondary': '#003828',
+        'dark-secondary-container': '#00664B',
+        'dark-on-secondary-container': '#8FE1BF',
+        'dark-tertiary': '#79D1F8',
+        'dark-on-tertiary': '#003546',
+        'dark-tertiary-container': '#007C9F',
+        'dark-on-tertiary-container': '#F3FAFF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#14130F',
+        'dark-on-background': '#E6E2DA',
+        'dark-surface': '#14130F',
+        'dark-surface-dim': '#14130F',
+        'dark-surface-bright': '#3A3934',
+        'dark-surface-container-lowest': '#0F0E0A',
+        'dark-surface-container-low': '#1C1C17',
+        'dark-surface-container': '#20201B',
+        'dark-surface-container-high': '#2B2A25',
+        'dark-surface-container-highest': '#363530',
+        'dark-on-surface': '#E6E2DA',
+        'dark-surface-variant': '#58423C',
+        'dark-on-surface-variant': '#DFC0B8',
+        'dark-outline': '#A68B83',
+        'dark-outline-variant': '#58423C',
+        'dark-inverse-surface': '#E6E2DA',
+        'dark-inverse-on-surface': '#31302B',
+        'dark-inverse-primary': '#A73A1A',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Fredoka"', 'sans-serif'],
+        'headline': ['"Fredoka"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .studio-shadow {
+      box-shadow: 0 8px 24px rgba(28, 28, 23, 0.06);
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased selection:bg-light-surface-variant">
+  <div class="min-h-screen flex flex-col max-w-7xl mx-auto px-page-margin pt-gutter-md pb-24 gap-gutter-lg">
+
+    <!-- Shared App Shell Header -->
+    <header class="flex flex-wrap items-center justify-between gap-gutter-md bg-light-surface-container-low border border-light-outline-variant rounded-lg px-gutter-lg py-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <div class="w-10 h-10 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">palette</span>
+        </div>
+        <div class="flex flex-col">
+          <h1 class="font-headline text-headline-md text-light-on-surface leading-tight" data-design-text-token="headline-md">ColorQuest Atlas</h1>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Paint by Alphabets</span>
+        </div>
+      </div>
+
+      <nav aria-label="Primary studio navigation" class="inline-flex items-center gap-gutter-xs p-gutter-xs bg-light-surface-container rounded-full border border-light-outline-variant">
+        <a href="../painting-studio/PaintingStudio.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">brush</span>
+          <span data-design-text-token="label-lg">Studio</span>
+        </a>
+        <a href="../theme-gallery/ThemeGallery.html" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">grid_view</span>
+          <span data-design-text-token="label-lg">Theme Gallery</span>
+        </a>
+        <a href="../my-artworks/MyArtworks.html" aria-current="page" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">collections</span>
+          <span data-design-text-token="label-lg">My Artworks</span>
+        </a>
+      </nav>
+
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../painting-studio/PaintingStudio.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-xs h-10 px-gutter-lg bg-light-primary text-light-on-primary rounded-md font-label text-label-lg shadow-sm hover:bg-light-primary-container transition-transform duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg">New Canvas</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Main Artworks Content -->
+    <main class="flex-1 flex flex-col gap-gutter-lg">
+      <!-- Studio Summary Metrics -->
+      <section class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-stretch">
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex items-center gap-gutter-md">
+          <div class="w-12 h-12 rounded-md bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">verified</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">2</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Completed Paintings</span>
+          </div>
+        </article>
+
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex items-center gap-gutter-md">
+          <div class="w-12 h-12 rounded-md bg-light-surface-variant text-light-on-surface-variant flex items-center justify-center">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">palette</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">38 / 53</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Alphabet Regions Painted</span>
+          </div>
+        </article>
+
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex items-center gap-gutter-md">
+          <div class="w-12 h-12 rounded-md bg-light-surface-container text-light-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">sort_by_alpha</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline text-headline-lg text-light-on-surface tabular-nums" data-design-text-token="headline-lg">A–H</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Pigment Letters Unlocked</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Saved & In-Progress Artworks Grid -->
+      <section class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Your Studio Portfolio</h2>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">4 Active Canvases</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
+          <!-- Artwork 1: Completed Map -->
+          <article class="h-full flex flex-col bg-light-surface-container-lowest border border-light-outline-variant rounded-lg studio-shadow overflow-hidden">
+            <div class="relative aspect-[16/9] bg-light-surface-container-low overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDcIAwx_QmHJwlSmSpcQVznTo9uOHM0PKVJVl2IFhXQ0jwNcuTI_LopNJQ_244S-24R6LfL9alAZt0VX-jcIS093RwEGOlCbmJTMtfKXxomGFIwsM1AmO4hIUe5EbRyGXf9BGTJWIY--XgaH1V7HxTQi9_PoaFPvjcpG4dFxjasKpu5vVuxHhudX80YB7BzLQhf4ktrzjIKjzWRJIlrXahkB7NPTrgn_-S2s-U8kgPC9Q20B-bLewHBQHEH3w" alt="Completed Coastal Archipelago Map" class="w-full h-full object-cover" data-stitch-original-src="6e2df237170ded28===../../images/scene_map_preview.jpg">
+              <span class="absolute top-3 right-3 px-gutter-md py-gutter-xs rounded-full bg-light-secondary text-light-on-secondary font-label text-label-sm" data-design-text-token="label-sm">100% Complete</span>
+            </div>
+            <div class="p-gutter-lg flex-1 flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <h3 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Coastal Archipelago Map</h3>
+                <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">All 16 alphabet regions painted · Terracotta &amp; Teal Atlas</p>
+              </div>
+              <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
+                <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">16 / 16 Regions</span>
+                <a href="../painting-studio/PaintingStudio.html" class="inline-flex items-center gap-gutter-xs h-10 px-gutter-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant rounded-md font-label text-label-lg hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-lg">Reopen Canvas</span>
+                </a>
+              </div>
+            </div>
+          </article>
+
+          <!-- Artwork 2: Completed Nature -->
+          <article class="h-full flex flex-col bg-light-surface-container-lowest border border-light-outline-variant rounded-lg studio-shadow overflow-hidden">
+            <div class="relative aspect-[16/9] bg-light-surface-container-low overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBmgDL6_mDjztgHszRvGy7yqHhHcDj6pPddy6DKg8qFp6Zkgb4AG_R3YOsSW4mPeplk9vwG_JXv1FMHeu3-GcplKPJIoAo8djic_BpePzCrNZqLoh45LfQR7RrFLJEOtd26iPz8awXNUhWwo7dAXnqUZgaCyzaRkVUCnTNywrPbm6CtZ46JyFAw7Z7PVWgCpXPU86_yBMqFl-09YqgilpGsef1euEHx2mKLgywGNiUZldhxOKX7LQSAIBS4nKlYTA" alt="Completed Alpine Woodland and Deer" class="w-full h-full object-cover" data-stitch-original-src="54121e8d9482846e===../../images/scene_nature_preview.jpg">
+              <span class="absolute top-3 right-3 px-gutter-md py-gutter-xs rounded-full bg-light-secondary text-light-on-secondary font-label text-label-sm" data-design-text-token="label-sm">100% Complete</span>
+            </div>
+            <div class="p-gutter-lg flex-1 flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <h3 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Alpine Woodland &amp; Deer</h3>
+                <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">All 12 alphabet regions painted · Meadow &amp; Pine</p>
+              </div>
+              <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
+                <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">12 / 12 Regions</span>
+                <a href="../painting-studio/PaintingStudio.html" class="inline-flex items-center gap-gutter-xs h-10 px-gutter-md bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant rounded-md font-label text-label-lg hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-lg">Reopen Canvas</span>
+                </a>
+              </div>
+            </div>
+          </article>
+
+          <!-- Artwork 3: In Progress Festives -->
+          <article class="h-full flex flex-col bg-light-surface-container-lowest border border-light-outline-variant rounded-lg studio-shadow overflow-hidden">
+            <div class="relative aspect-[16/9] bg-light-surface-container-low overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrA2LgL3AvIOw3JzB6j7Q12sPRESLS9X0BwGf-fGRi6hjtIh7cm89Azd06Xss6AGVEaqXfJWAPhE4yE4D5VYQOZmToiKJFtsQjr7PqP7QhuiSXnfYh3Z3YWim1CuAJ8MuXl3Bf99stuDk6jqGd1W4yYScuMxysTfAWoADRQKqSXl_iSRGps5GQ-MR2KsjJ2SFoj3BNg4rjktvcGK8hY4ufNr8mHCCrODpt7PDmuBfVuQD0mRSbrggOFmgoGRBI_HuDid" alt="In-progress Lantern and Diya Festival" class="w-full h-full object-cover" data-stitch-original-src="0260fb06077fa64a===../../images/scene_festives_preview.jpg">
+              <span class="absolute top-3 right-3 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-sm" data-design-text-token="label-sm">62% Painted</span>
+            </div>
+            <div class="p-gutter-lg flex-1 flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <h3 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Lantern &amp; Diya Festival</h3>
+                <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">5 regions remaining (Letters E &amp; H)</p>
+              </div>
+              <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
+                <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">8 / 13 Regions</span>
+                <a href="../painting-studio/PaintingStudio.html" class="inline-flex items-center gap-gutter-xs h-10 px-gutter-md bg-light-primary text-light-on-primary rounded-md font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-lg">Continue Painting</span>
+                </a>
+              </div>
+            </div>
+          </article>
+
+          <!-- Artwork 4: In Progress Animals -->
+          <article class="h-full flex flex-col bg-light-surface-container-lowest border border-light-outline-variant rounded-lg studio-shadow overflow-hidden">
+            <div class="relative aspect-[16/9] bg-light-surface-container-low overflow-hidden">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCCpo1XrfKi6I1Yu19ae3CEwnYREsP-Qs4-jJx1wka1GGJW-AyAEJbaSXZ-K9qMtBYWx1m8qfHm_JOM9Y949W4oO0satAQ9TGkcnV0_bhP62uFMKs-Kl--D9DIg_p5nsIEMCBN-bjRCZfA9_tVS1aDXb15D_RE8D_4Quj4dVaB--T8RMy8DfnjJpzwcMub3sjqOUa2Icgi3TB5b07UvD6EVouv-HyCsmA8olk2BQc-fjbF8QvpjJRy3aSQldZg--N4" alt="In-progress Coral Reef Sea Turtle" class="w-full h-full object-cover" data-stitch-original-src="a98828c1caf8c523===../../images/scene_animals_preview.jpg">
+              <span class="absolute top-3 right-3 px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-label text-label-sm" data-design-text-token="label-sm">17% Painted</span>
+            </div>
+            <div class="p-gutter-lg flex-1 flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <h3 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Coral Reef Sea Turtle</h3>
+                <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">10 regions remaining (Letters A, B, D, H)</p>
+              </div>
+              <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant">
+                <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2 / 12 Regions</span>
+                <a href="../painting-studio/PaintingStudio.html" class="inline-flex items-center gap-gutter-xs h-10 px-gutter-md bg-light-primary text-light-on-primary rounded-md font-label text-label-lg hover:bg-light-primary-container transition-colors duration-state-change ease-state-change">
+                  <span data-design-text-token="label-lg">Continue Painting</span>
+                </a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>

@@ -1,0 +1,267 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShortId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(id) {
+      return id is string && id.size() == 10 && id.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'iaamfirst@gmail.com';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidDifficulty(diff) {
+      return diff in ['Easy', 'Medium', 'Challenging', 'Hard', 'Master'];
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'map', 'nature', 'food', 'interior', 'culture', 'animals', 'festives',
+        'space', 'fantasy', 'travel', 'botanical', 'ocean', 'neon', 'architecture'
+      ];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'email',
+          'activeSceneId', 'activePaletteId',
+          'alphabetHints', 'hideLettersAfterFill', 'gentleBrushSound', 'darkMode',
+          'streakDays', 'lastSavedDate', 'dailyCompleted',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'email',
+          'activeSceneId', 'activePaletteId',
+          'alphabetHints', 'hideLettersAfterFill', 'gentleBrushSound', 'darkMode',
+          'streakDays', 'lastSavedDate', 'dailyCompleted',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 254
+        && isValidShortId(data.activeSceneId)
+        && isValidShortId(data.activePaletteId)
+        && data.alphabetHints is bool
+        && data.hideLettersAfterFill is bool
+        && data.gentleBrushSound is bool
+        && data.darkMode is bool
+        && data.streakDays is int && data.streakDays >= 1 && data.streakDays <= 100000
+        && data.lastSavedDate is string && data.lastSavedDate.size() <= 40
+        && data.dailyCompleted is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSceneSave(data, userId, sceneId) {
+      return data.keys().hasAll([
+          'ownerId', 'sceneId', 'completedRegionIds',
+          'totalRegions', 'sampleFilled', 'savedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'sceneId', 'completedRegionIds',
+          'totalRegions', 'sampleFilled', 'savedAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && isValidShortId(data.sceneId) && data.sceneId == sceneId
+        && data.completedRegionIds is list
+        && data.completedRegionIds.size() <= 2000
+        && (data.completedRegionIds.size() == 0 || data.completedRegionIds[0] is int)
+        && data.totalRegions is int && data.totalRegions >= 0 && data.totalRegions <= 5000
+        && data.sampleFilled is bool
+        && data.savedAt is string && data.savedAt.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyTask(data, dateKey) {
+      return data.keys().hasAll([
+          'dateKey', 'sceneId', 'title', 'description',
+          'rewardName', 'difficulty', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'dateKey', 'sceneId', 'title', 'description',
+          'rewardName', 'difficulty', 'createdAt', 'updatedAt'
+        ])
+        && isValidDateKey(data.dateKey) && data.dateKey == dateKey
+        && isValidShortId(data.sceneId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.description is string && data.description.size() <= 280
+        && data.rewardName is string && data.rewardName.size() >= 1 && data.rewardName.size() <= 60
+        && isValidDifficulty(data.difficulty)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogScene(data, sceneId) {
+      return data.keys().hasAll([
+          'sceneId', 'title', 'category', 'difficulty', 'letterRange', 'description',
+          'previewImage', 'lineArtImage', 'extractInkFromPreview', 'preferredPalette',
+          'published', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sceneId', 'title', 'category', 'difficulty', 'letterRange', 'description',
+          'previewImage', 'lineArtImage', 'extractInkFromPreview', 'preferredPalette',
+          'published', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.sceneId) && data.sceneId == sceneId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && isValidCategory(data.category)
+        && isValidDifficulty(data.difficulty)
+        && data.letterRange is string && data.letterRange.size() >= 3 && data.letterRange.size() <= 16
+        && data.description is string && data.description.size() <= 280
+        && data.previewImage is string && data.previewImage.size() <= 600 && data.previewImage.matches('^https://.+')
+        && data.lineArtImage is string && data.lineArtImage.size() <= 600 && (data.lineArtImage.size() == 0 || data.lineArtImage.matches('^https://.+'))
+        && data.extractInkFromPreview is bool
+        && data.preferredPalette is string && data.preferredPalette.size() <= 64
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Owner-only user profile (contains private email, preferences, streak)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email',
+          'activeSceneId', 'activePaletteId',
+          'alphabetHints', 'hideLettersAfterFill', 'gentleBrushSound', 'darkMode',
+          'streakDays', 'lastSavedDate', 'dailyCompleted',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      // Owner-only compact per-scene progress subcollection
+      match /scenes/{sceneId} {
+        allow get: if isValidId(userId) && isValidShortId(sceneId) && isOwner(userId);
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidShortId(sceneId)
+          && isVerifiedOwner(userId)
+          && isValidSceneSave(incoming(), userId, sceneId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidShortId(sceneId)
+          && isVerifiedOwner(userId)
+          && isValidSceneSave(incoming(), userId, sceneId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().sceneId == existing().sceneId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'completedRegionIds', 'totalRegions', 'sampleFilled', 'savedAt', 'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isValidId(userId)
+          && isValidShortId(sceneId)
+          && isVerifiedOwner(userId);
+      }
+    }
+
+    // Public non-PII daily task schedule; bounded list queries only, verified admin writes only
+    match /dailyTasks/{dateKey} {
+      allow get: if isValidDateKey(dateKey);
+
+      allow list: if request.query.limit != null && request.query.limit <= 100;
+
+      allow create: if isValidDateKey(dateKey)
+        && isAdmin()
+        && isValidDailyTask(incoming(), dateKey)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidDateKey(dateKey)
+        && isAdmin()
+        && isValidDailyTask(incoming(), dateKey)
+        && incoming().dateKey == existing().dateKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'sceneId', 'title', 'description', 'rewardName', 'difficulty', 'updatedAt'
+        ]);
+
+      allow delete: if isValidDateKey(dateKey) && isAdmin();
+    }
+
+    // Public published cloud maps catalog; verified admin manages drafts and publishing
+    match /catalogScenes/{sceneId} {
+      allow get: if isValidShortId(sceneId) && (resource.data.published == true || isAdmin());
+
+      allow list: if resource.data.published == true || isAdmin();
+
+      allow create: if isValidShortId(sceneId)
+        && isAdmin()
+        && isValidCatalogScene(incoming(), sceneId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidShortId(sceneId)
+        && isAdmin()
+        && isValidCatalogScene(incoming(), sceneId)
+        && incoming().sceneId == existing().sceneId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'difficulty', 'letterRange', 'description',
+          'previewImage', 'lineArtImage', 'extractInkFromPreview', 'preferredPalette',
+          'published', 'updatedAt'
+        ]);
+
+      allow delete: if isValidShortId(sceneId) && isAdmin();
+    }
+  }
+}

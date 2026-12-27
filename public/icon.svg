@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ColorQuest Atlas">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#C24D2C"/>
+      <stop offset="100%" stop-color="#A13516"/>
+    </linearGradient>
+    <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDF8"/>
+      <stop offset="100%" stop-color="#F2E7D5"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="158" fill="url(#cream)"/>
+  <circle cx="256" cy="256" r="126" fill="none" stroke="#DFC0B8" stroke-width="6"/>
+  <path d="M256 124 L290 222 L388 256 L290 290 L256 388 L222 290 L124 256 L222 222 Z" fill="#0B6B50"/>
+  <path d="M256 146 L278 234 L256 256 L234 234 Z" fill="#F4B942"/>
+  <path d="M256 366 L234 278 L256 256 L278 278 Z" fill="#3B82B6"/>
+  <circle cx="204" cy="204" r="18" fill="#E86A58"/>
+  <circle cx="308" cy="204" r="18" fill="#79C9F2"/>
+  <circle cx="204" cy="308" r="18" fill="#8C6BB1"/>
+  <circle cx="308" cy="308" r="18" fill="#69BB9A"/>
+  <circle cx="256" cy="256" r="24" fill="#A13516" stroke="#FFFDF8" stroke-width="8"/>
+</svg>
