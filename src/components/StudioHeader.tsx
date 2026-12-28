@@ -24,7 +24,8 @@ interface StudioHeaderProps {
 
 const PRIMARY_SHELL_TABS: { id: AppView; label: string; icon: string }[] = [
   { id: 'studio', label: 'Studio', icon: 'brush' },
-  { id: 'gallery', label: 'Theme Gallery', icon: 'grid_view' },
+  { id: 'gallery', label: 'Gallery', icon: 'grid_view' },
+  { id: 'adventure', label: 'Adventure', icon: 'explore' },
   { id: 'artworks', label: 'My Artworks', icon: 'collections' },
 ];
 
@@ -36,8 +37,8 @@ const SECONDARY_ROUTES: { id: AppView; label: string; icon: string }[] = [
 ];
 
 const MOBILE_NAV: { id: AppView; label: string; icon: string }[] = [
-  { id: 'studio', label: 'Studio', icon: 'brush' },
   { id: 'gallery', label: 'Gallery', icon: 'grid_view' },
+  { id: 'adventure', label: 'Adventure', icon: 'explore' },
   { id: 'maps', label: 'Maps', icon: 'map' },
   { id: 'challenge', label: 'Daily', icon: 'emoji_events' },
   { id: 'artworks', label: 'Artworks', icon: 'collections' },

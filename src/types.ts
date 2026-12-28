@@ -1,6 +1,7 @@
 export type AppView =
   | 'studio'
   | 'gallery'
+  | 'adventure'
   | 'maps'
   | 'artworks'
   | 'challenge'
@@ -11,6 +12,8 @@ export type AppView =
 export type SceneId = string;
 
 export type SceneCategory =
+  | 'daily'
+  | 'adventure'
   | 'map'
   | 'nature'
   | 'food'
@@ -47,6 +50,8 @@ export interface SwatchDef {
   letter: LetterCode;
   name: string;
   hex: string;
+  /** Optional second color for built-in Duo-color swatches on difficult high-path maps */
+  secondaryHex?: string;
   darkText: boolean;
 }
 
@@ -121,8 +126,10 @@ export interface SceneDef {
   /** Landmark alphabet pins positioned over the real illustration (0–100%) */
   pins?: ScenePin[];
   mapKind?: 'continents' | 'islands';
-  /** Progressive difficulty stage number for maps (1 = easiest, 5 = master) */
+  /** Progressive difficulty stage number for maps or adventure chapters (1 = first/easiest) */
   stage?: number;
+  /** Story chapter index (1–6) for the Prism Compass Adventure chronicle */
+  chapterNumber?: number;
   difficulty?: 'Easy' | 'Medium' | 'Challenging' | 'Hard' | 'Master';
   /** Optional recommended color scheme when first exploring this scene */
   preferredPalette?: PaletteId;

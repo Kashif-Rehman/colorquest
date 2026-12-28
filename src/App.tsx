@@ -17,6 +17,8 @@ import {
 import { getPaletteById } from './data/palettes';
 import {
   MAP_DESIGN_IDS,
+  computeCategoryUnlockMap,
+  getAllPlayableScenes,
   getAllScenes,
   getResolvedSceneStats,
   getSceneById,
@@ -29,7 +31,12 @@ import {
   fetchDailyTasksFromCloud,
   isAdminUser,
 } from './utils/catalogCloud';
-import { getTodayDateKey } from './data/dailySchedule';
+import {
+  getCurrentDailyDayNumber,
+  getOrInitDailyStartDateKey,
+  getTodayDateKey,
+  resolveDailySchedule,
+} from './data/dailySchedule';
 import {
   createBlankState,
   formatClockTime,
@@ -56,6 +63,7 @@ import { CloudSyncStatus } from './components/GoogleAccountButton';
 import { StudioHeader } from './components/StudioHeader';
 import { PaintingStudioView } from './components/PaintingStudioView';
 import { ThemeGalleryView } from './components/ThemeGalleryView';
+import { AdventureMapView } from './components/AdventureMapView';
 import { MapDesignsView } from './components/MapDesignsView';
 import { DailyChallengeView } from './components/DailyChallengeView';
 import { MyArtworksView } from './components/MyArtworksView';
@@ -288,7 +296,7 @@ function StudioApp() {
 
   const activeScene = useMemo(
     () => getSceneById(state.activeSceneId),
-    [state.activeSceneId]
+    [state.activeSceneId, catalogVersion]
   );
 
   const badges = useMemo(() => evaluateBadges(state), [state]);
@@ -302,7 +310,7 @@ function StudioApp() {
     });
     let started = 0;
     let completed = 0;
-    for (const s of getAllScenes()) {
+    for (const s of getAllPlayableScenes()) {
       const st = getResolvedSceneStats(s, state.scenes[s.id]);
       if (st.painted > 0 || st.isComplete) started += 1;
       if (st.isComplete) completed += 1;
@@ -318,11 +326,24 @@ function StudioApp() {
     setShowSplash(false);
   }, []);
 
-  const openSceneInStudio = (id: SceneId) => {
+  const unlockMap = useMemo(
+    () => computeCategoryUnlockMap(getAllScenes(), state.scenes),
+    [state.scenes, catalogVersion]
+  );
+
+  const openSceneInStudio = (id: SceneId, opts?: { bypassLock?: boolean }) => {
+    const target = getSceneById(id);
+    if (!opts?.bypassLock) {
+      const unlockInfo = unlockMap.get(id);
+      if (unlockInfo && !unlockInfo.unlocked) {
+        const prevTitle = unlockInfo.lockedBy?.title ?? 'the previous map';
+        showToast(`Complete "${prevTitle}" first to unlock "${target.title}"`);
+        return;
+      }
+    }
     if (activeView !== 'studio') {
       setReturnView(activeView);
     }
-    const target = getSceneById(id);
     setState((prev) => {
       const next: PersistedStudioState = {
         ...prev,
@@ -376,9 +397,14 @@ function StudioApp() {
         patch.completedRegionIds.length > 0 ||
         patch.sampleFilled ||
         Boolean(patch.brushDataUrl);
-      const todayTask = dailyTasks.find((t) => t.dateKey === getTodayDateKey());
-      const isTodayDaily =
-        sceneId === (todayTask?.sceneId ?? 'worldmap');
+      const startDateKey = getOrInitDailyStartDateKey();
+      const todaySchedule = resolveDailySchedule(dailyTasks, startDateKey);
+      const dayNumber = getCurrentDailyDayNumber(startDateKey, getTodayDateKey());
+      const todayTask =
+        todaySchedule.length > 0
+          ? todaySchedule[(dayNumber - 1) % todaySchedule.length]
+          : undefined;
+      const isTodayDaily = Boolean(todayTask && sceneId === todayTask.sceneId);
       const next: PersistedStudioState = {
         ...prev,
         lastSavedDate: markComplete || patch.brushDataUrl ? today : prev.lastSavedDate,
@@ -550,6 +576,10 @@ function StudioApp() {
             <ThemeGalleryView state={state} onOpenScene={openSceneInStudio} />
           )}
 
+          {activeView === 'adventure' && (
+            <AdventureMapView state={state} onOpenScene={openSceneInStudio} />
+          )}
+
           {activeView === 'maps' && (
             <MapDesignsView state={state} onOpenScene={openSceneInStudio} />
           )}
@@ -558,7 +588,10 @@ function StudioApp() {
             <DailyChallengeView
               state={state}
               dailyTasks={dailyTasks}
-              onStartChallenge={openSceneInStudio}
+              onStartChallenge={(sceneId, bypassLock) =>
+                openSceneInStudio(sceneId, bypassLock ? { bypassLock: true } : undefined)
+              }
+              onLockedNotice={showToast}
             />
           )}
 
@@ -607,7 +640,7 @@ function StudioApp() {
               dailyTasks={dailyTasks}
               catalogScenes={catalogScenes}
               onRefreshCatalog={() => refreshCatalog(user)}
-              onOpenScene={openSceneInStudio}
+              onOpenScene={(id) => openSceneInStudio(id, { bypassLock: true })}
               onStatus={showToast}
               onBack={() => handleNavigate('gallery')}
             />

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { PersistedStudioState, SceneDef, SceneId } from '../types';
 import { formatRangeAsNumbers } from '../data/palettes';
 import { MAP_DESIGN_IDS, getResolvedSceneStats, getSceneById } from '../data/scenes';
+import { Icon } from './Icon';
 import { SceneSvg } from './SceneSvg';
 
 interface MapDesignsViewProps {
@@ -23,12 +24,15 @@ export function MapDesignsView({ state, onOpenScene }: MapDesignsViewProps) {
   const [filter, setFilter] = useState<MapFilter>('all');
 
   const mapScenes = MAP_DESIGN_IDS.map((id) => getSceneById(id));
-  const mapEntries = mapScenes.map((scene) => {
+  const mapEntries = mapScenes.map((scene, idx) => {
     const saved = state.scenes[scene.id];
     const fills = saved?.fills ?? {};
     const stats = getResolvedSceneStats(scene, saved);
+    const prevScene = idx > 0 ? mapScenes[idx - 1] : null;
+    const unlocked =
+      !prevScene || getResolvedSceneStats(prevScene, state.scenes[prevScene.id]).isComplete;
     const status = stats.painted === 0 ? 'unstarted' : stats.isComplete ? 'complete' : 'in-progress';
-    return { scene, fills, stats, status };
+    return { scene, fills, stats, status, unlocked, prevScene, stageNumber: idx + 1 };
   });
 
   const totalUnpainted = mapEntries.reduce((acc, item) => acc + (item.stats.total - item.stats.painted), 0);
@@ -108,9 +112,9 @@ export function MapDesignsView({ state, onOpenScene }: MapDesignsViewProps) {
         </span>
       </section>
 
-      {/* Progressive 5-Stage Map Grid */}
+      {/* Progressive Multi-Stage Map Grid */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-        {visibleEntries.map(({ scene, fills, stats }) => {
+        {visibleEntries.map(({ scene, fills, stats, unlocked, prevScene, stageNumber }) => {
           const left = stats.total - stats.painted;
           const savedSnap = state.scenes[scene.id]?.brushDataUrl;
           const cardImg = savedSnap || scene.mapDesignImage || scene.lineArtImage;
@@ -126,35 +130,52 @@ export function MapDesignsView({ state, onOpenScene }: MapDesignsViewProps) {
                     src={cardImg}
                     alt={`${scene.title} map`}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    className={`w-full h-full object-cover transition-transform duration-300 ${
+                      unlocked ? 'group-hover:scale-105' : 'grayscale-[70%] opacity-65'
+                    }`}
                   />
                 ) : (
                   <SceneSvg scene={scene} fills={fills} showLabels />
                 )}
 
-                {/* Top-Left Stage & Progress Pill */}
+                {!unlocked && (
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent flex flex-col items-center justify-center gap-1.5 p-4 text-center text-white">
+                    <span className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-sm border border-white/30 flex items-center justify-center">
+                      <Icon name="lock" className="text-[22px]" />
+                    </span>
+                    <span className="text-[12.5px] font-medium">
+                      Complete {prevScene?.title ?? 'previous stage'} first
+                    </span>
+                  </div>
+                )}
+
+                {/* Top-Left Stage & Progress Label */}
                 <span
                   className={`absolute top-3 left-3 px-3.5 py-1 rounded-full bg-surface-lowest/95 border border-outline-variant text-[12px] font-semibold tabular-nums ${
-                    stats.isComplete
-                      ? 'text-secondary'
-                      : stats.painted > 0
-                        ? 'text-primary'
-                        : 'text-ink'
+                    !unlocked
+                      ? 'text-ink-muted'
+                      : stats.isComplete
+                        ? 'text-secondary'
+                        : stats.painted > 0
+                          ? 'text-primary'
+                          : 'text-ink'
                   }`}
                 >
-                  {stats.isComplete
-                    ? '100% · Completed'
-                    : stats.painted === 0
-                      ? `${stats.total} Sections`
-                      : `${stats.pct}% · ${left} Left`}
+                  {!unlocked
+                    ? 'Locked'
+                    : stats.isComplete
+                      ? '100% · Completed'
+                      : stats.painted === 0
+                        ? `${stats.total} Sections`
+                        : `${stats.pct}% · ${left} Left`}
                 </span>
 
                 {/* Top-Right Progressive Difficulty Badge */}
-                {scene.stage && scene.difficulty && (
+                {scene.difficulty && (
                   <span
                     className={`absolute top-3 right-3 px-3 py-1 rounded-full text-[12px] font-semibold shadow-xs ${DIFFICULTY_BADGE[scene.difficulty]}`}
                   >
-                    Stage {scene.stage} · {scene.difficulty}
+                    Stage {stageNumber} · {scene.difficulty}
                   </span>
                 )}
               </div>
@@ -173,9 +194,19 @@ export function MapDesignsView({ state, onOpenScene }: MapDesignsViewProps) {
                       e.stopPropagation();
                       onOpenScene(scene.id);
                     }}
-                    className="shrink-0 inline-flex items-center gap-1 h-10 px-5 bg-primary text-on-primary rounded-[12px] text-[14px] font-semibold hover:bg-primary-container transition-colors whitespace-nowrap"
+                    className={`shrink-0 inline-flex items-center gap-1 h-10 px-5 rounded-[12px] text-[14px] font-semibold transition-colors whitespace-nowrap ${
+                      !unlocked
+                        ? 'bg-surface-high text-ink-muted border border-outline-variant'
+                        : 'bg-primary text-on-primary hover:bg-primary-container'
+                    }`}
                   >
-                    {stats.isComplete ? 'Repaint' : stats.painted > 0 ? 'Continue' : 'Open Map'}
+                    {!unlocked
+                      ? 'Locked'
+                      : stats.isComplete
+                        ? 'Repaint'
+                        : stats.painted > 0
+                          ? 'Continue'
+                          : 'Open Map'}
                   </button>
                 </div>
 

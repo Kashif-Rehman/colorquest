@@ -15,7 +15,7 @@ import {
 import { OperationType, db, handleFirestoreError } from '../firebase';
 import { PaletteId, PersistedStudioState, SceneId } from '../types';
 import { PALETTES } from '../data/palettes';
-import { getAllScenes } from '../data/scenes';
+import { getAllPlayableScenes } from '../data/scenes';
 
 type SceneProgress = PersistedStudioState['scenes'][SceneId];
 
@@ -57,7 +57,7 @@ function validPaletteId(raw: string | undefined, fallback: PaletteId): PaletteId
 }
 
 function validSceneId(raw: string | undefined, fallback: SceneId): SceneId {
-  return getAllScenes().some((s) => s.id === raw) ? (raw as SceneId) : fallback;
+  return getAllPlayableScenes().some((s) => s.id === raw) ? (raw as SceneId) : fallback;
 }
 
 export async function syncProfileToCloud(
@@ -221,7 +221,7 @@ export async function loadAndMergeCloudState(
   const mergedScenes = { ...localState.scenes } as PersistedStudioState['scenes'];
   const scenesToPush: SceneId[] = [];
 
-  for (const scene of getAllScenes()) {
+  for (const scene of getAllPlayableScenes()) {
     const loc = localState.scenes[scene.id];
     const cld = cloudScenes[scene.id];
     const locIds = sanitizeRegionIds(loc?.completedRegionIds);

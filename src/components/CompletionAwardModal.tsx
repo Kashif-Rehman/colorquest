@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { PaletteDef, SceneDef } from '../types';
+import { MAP_DESIGN_IDS } from '../data/scenes';
 import { Icon } from './Icon';
 
 interface CompletionAwardModalProps {
@@ -98,7 +99,11 @@ export function CompletionAwardModal({
             <Icon name="emoji_events" filled className="text-[28px]" />
           </div>
           <span className="text-[11px] font-mono font-semibold uppercase tracking-widest text-secondary">
-            {scene.stage ? `Stage ${scene.stage} Award Unlocked` : 'Masterpiece Award'}
+            {scene.chapterNumber
+              ? `Chapter ${scene.chapterNumber} Restored`
+              : MAP_DESIGN_IDS.includes(scene.id)
+              ? `Stage ${MAP_DESIGN_IDS.indexOf(scene.id) + 1} Award Unlocked`
+              : 'Masterpiece Award'}
           </span>
           <h2
             id="award-modal-title"
@@ -130,7 +135,13 @@ export function CompletionAwardModal({
               onClick={() => onNextStage(nextStageScene.id)}
               className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full bg-primary text-on-primary text-[14px] font-semibold hover:bg-primary-container active:scale-95 transition-all"
             >
-              <span>{nextStageScene.stage ? `Next: Stage ${nextStageScene.stage}` : 'Next Artwork'}</span>
+              <span>
+                {nextStageScene.chapterNumber
+                  ? `Next: Chapter ${nextStageScene.chapterNumber}`
+                  : MAP_DESIGN_IDS.includes(nextStageScene.id)
+                  ? `Next: Stage ${MAP_DESIGN_IDS.indexOf(nextStageScene.id) + 1}`
+                  : 'Next Artwork'}
+              </span>
               <Icon name="arrow_forward" className="text-[18px]" />
             </button>
           ) : (

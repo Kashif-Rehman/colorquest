@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PersistedStudioState, SceneId } from '../types';
 import { ALL_LETTERS, formatRangeAsNumbers, letterToNumber } from '../data/palettes';
 import { computeLetterMastery } from '../data/badges';
-import { SCENES, getResolvedSceneStats } from '../data/scenes';
+import { getAllPlayableScenes, getResolvedSceneStats } from '../data/scenes';
 import { Icon } from './Icon';
 import { PaginationBar } from './PaginationBar';
 import { SceneSvg } from './SceneSvg';
@@ -19,7 +19,7 @@ export function MyArtworksView({ state, onOpenScene, onResetScene }: MyArtworksV
   const [previewMode, setPreviewMode] = useState<'artwork' | 'canvas'>('artwork');
   const [page, setPage] = useState(1);
 
-  const activeEntries = SCENES.map((scene) => {
+  const activeEntries = getAllPlayableScenes().map((scene) => {
     const saved = state.scenes[scene.id];
     const fills = saved?.fills ?? {};
     const stats = getResolvedSceneStats(scene, saved);
@@ -143,7 +143,7 @@ export function MyArtworksView({ state, onOpenScene, onResetScene }: MyArtworksV
             </p>
             <button
               type="button"
-              onClick={() => onOpenScene('worldmap')}
+              onClick={() => onOpenScene('map-easy-cove')}
               className="mt-1 inline-flex items-center gap-2 h-10 px-5 bg-primary text-on-primary rounded-[12px] text-[14px] font-semibold hover:bg-primary-container transition-colors"
             >
               <Icon name="brush" className="text-[18px]" />

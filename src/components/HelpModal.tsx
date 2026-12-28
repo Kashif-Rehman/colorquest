@@ -10,7 +10,6 @@ const SHORTCUTS = [
   { keys: '+ / =', label: 'Zoom in smoothly (up to 1200%)' },
   { keys: '-', label: 'Zoom out' },
   { keys: '0', label: 'Reset zoom to fit full canvas' },
-  { keys: 'U', label: 'Undo last painted or erased region' },
   { keys: 'H', label: 'Highlight remaining areas for active number' },
   { keys: 'R', label: 'Peek full-color reference artwork' },
   { keys: 'F', label: 'Switch to Fill tool' },

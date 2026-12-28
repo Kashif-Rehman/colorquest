@@ -1,20 +1,66 @@
-import { BadgeStatus, LetterCode, PersistedStudioState } from '../types';
-import { ALL_LETTERS, MAX_PALETTE_COLORS, PALETTES, letterToIndex } from './palettes';
-import { SCENES, getResolvedSceneStats, getSceneById } from './scenes';
+import { BadgeStatus, LetterCode, PaletteId, PersistedStudioState } from '../types';
+import {
+  ALL_LETTERS,
+  MAX_PALETTE_COLORS,
+  PALETTES,
+  getPaletteById,
+  letterToIndex,
+} from './palettes';
+import { getAllPlayableScenes, getResolvedSceneStats, getSceneById } from './scenes';
 
-function sceneIncludesLetter(letterRange: string, letter: LetterCode): boolean {
-  const num = letterToIndex(letter);
+export function getSceneNumberRange(letterRange: string): { start: number; end: number } {
   const numMatch = letterRange.match(/(\d+)\s*[–-]\s*(\d+)/);
   if (numMatch) {
-    const start = parseInt(numMatch[1], 10);
-    const end = parseInt(numMatch[2], 10);
-    return num >= start && num <= end;
+    const start = Math.max(1, parseInt(numMatch[1], 10));
+    const end = Math.min(MAX_PALETTE_COLORS, Math.max(start, parseInt(numMatch[2], 10)));
+    return { start, end };
   }
   const match = letterRange.toUpperCase().match(/([A-Z])\s*[–-]\s*([A-Z])/);
-  if (!match) return true;
-  const start = match[1].charCodeAt(0) - 64;
-  const end = match[2].charCodeAt(0) - 64;
-  return num >= start && num <= (end >= 26 ? MAX_PALETTE_COLORS : end);
+  if (!match) return { start: 1, end: MAX_PALETTE_COLORS };
+  const start = Math.max(1, match[1].charCodeAt(0) - 64);
+  const rawEnd = match[2].charCodeAt(0) - 64;
+  const end = Math.min(MAX_PALETTE_COLORS, rawEnd >= 26 ? MAX_PALETTE_COLORS : Math.max(start, rawEnd));
+  return { start, end };
+}
+
+export function sceneIncludesLetter(letterRange: string, letter: LetterCode): boolean {
+  const num = letterToIndex(letter);
+  const { start, end } = getSceneNumberRange(letterRange);
+  return num >= start && num <= end;
+}
+
+function parseHexRgb(hex: string): [number, number, number] | null {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length !== 6) return null;
+  const n = parseInt(clean, 16);
+  if (Number.isNaN(n)) return null;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function createNearestLetterFinder(paletteId?: PaletteId) {
+  const pal = getPaletteById(paletteId ?? 'terracotta-teal');
+  const entries = pal.swatches
+    .map((sw) => ({ letter: sw.letter, rgb: parseHexRgb(sw.hex) }))
+    .filter((e): e is { letter: LetterCode; rgb: [number, number, number] } => e.rgb !== null);
+
+  return (hex: string, maxIdx: number): LetterCode | null => {
+    const rgb = parseHexRgb(hex);
+    if (!rgb) return null;
+    let bestLetter: LetterCode | null = null;
+    let bestDist = Infinity;
+    for (const entry of entries) {
+      if (letterToIndex(entry.letter) > maxIdx) continue;
+      const dr = rgb[0] - entry.rgb[0];
+      const dg = rgb[1] - entry.rgb[1];
+      const db = rgb[2] - entry.rgb[2];
+      const d = dr * dr + dg * dg + db * db;
+      if (d < bestDist) {
+        bestDist = d;
+        bestLetter = entry.letter;
+      }
+    }
+    return bestLetter;
+  };
 }
 
 export function computeLetterMastery(state: PersistedStudioState) {
@@ -23,7 +69,7 @@ export function computeLetterMastery(state: PersistedStudioState) {
     { total: number; painted: number; left: number; done: boolean }
   >;
 
-  // Recognize pigments from ALL 7 palettes so switching color schemes never drops mastery progress
+  // Recognize exact pigments from ALL 7 palettes first
   const hexToLetter = new Map<string, LetterCode>();
   PALETTES.forEach((p) => {
     p.swatches.forEach((sw) => {
@@ -31,35 +77,81 @@ export function computeLetterMastery(state: PersistedStudioState) {
     });
   });
 
+  const allScenes = getAllPlayableScenes();
+  const finders = new Map<string, (hex: string, maxIdx: number) => LetterCode | null>();
+  const getFinder = (paletteId?: PaletteId) => {
+    const key = paletteId ?? 'terracotta-teal';
+    let fn = finders.get(key);
+    if (!fn) {
+      fn = createNearestLetterFinder(paletteId);
+      finders.set(key, fn);
+    }
+    return fn;
+  };
+
   ALL_LETTERS.forEach((letter) => {
-    let scenesWithLetter = 0;
-    let scenesCompletedWithLetter = 0;
-    let painted = 0;
+    map[letter] = { total: 0, painted: 0, left: 0, done: false };
+  });
 
-    SCENES.forEach((scene) => {
-      const includes =
-        sceneIncludesLetter(scene.letterRange, letter) ||
-        scene.regions.some((r) => r.letter === letter);
-      if (!includes) return;
-      scenesWithLetter += 1;
+  const completedCounts = new Map<LetterCode, number>();
+  ALL_LETTERS.forEach((letter) => completedCounts.set(letter, 0));
 
-      const saved = state.scenes[scene.id];
-      const stats = getResolvedSceneStats(scene, saved);
-      if (stats.isComplete) scenesCompletedWithLetter += 1;
+  for (const scene of allScenes) {
+    const { start, end } = getSceneNumberRange(scene.letterRange);
+    const saved = state.scenes[scene.id];
+    const stats = getResolvedSceneStats(scene, saved);
 
-      const fills = saved?.fills ?? {};
-      Object.values(fills).forEach((rawHex) => {
+    const includedLetters = new Set<LetterCode>();
+    for (const letter of ALL_LETTERS) {
+      const idx = letterToIndex(letter);
+      if (idx >= start && idx <= end) {
+        includedLetters.add(letter);
+      }
+    }
+    for (const r of scene.regions) {
+      if (map[r.letter]) includedLetters.add(r.letter);
+    }
+
+    for (const letter of includedLetters) {
+      map[letter].total += 1;
+      if (stats.isComplete) {
+        completedCounts.set(letter, (completedCounts.get(letter) ?? 0) + 1);
+      }
+    }
+
+    const fills = saved?.fills ?? {};
+    const fillValues = Object.values(fills);
+    const sceneMatched = new Set<LetterCode>();
+
+    if (fillValues.length > 0) {
+      const finder = getFinder(scene.preferredPalette ?? state.activePaletteId);
+      for (const rawHex of fillValues) {
         const hex = rawHex?.trim().toUpperCase();
-        if (hex && hexToLetter.get(hex) === letter) {
-          painted += 1;
+        if (!hex || hex === '#FAF6EE') continue;
+        const exact = hexToLetter.get(hex);
+        const target = exact && includedLetters.has(exact) ? exact : finder(hex, end);
+        if (target && map[target]) {
+          map[target].painted += 1;
+          sceneMatched.add(target);
         }
-      });
-    });
+      }
+    }
 
-    const total = scenesWithLetter;
-    const left = Math.max(0, total - scenesCompletedWithLetter);
-    const done = total > 0 && left === 0;
-    map[letter] = { total, painted, left, done };
+    // Completed scenes always credit every pigment number in their range even if saved as sampleFilled
+    if (stats.isComplete) {
+      for (const letter of includedLetters) {
+        if (!sceneMatched.has(letter)) {
+          map[letter].painted += 1;
+        }
+      }
+    }
+  }
+
+  ALL_LETTERS.forEach((letter) => {
+    const entry = map[letter];
+    const doneScenes = completedCounts.get(letter) ?? 0;
+    entry.left = Math.max(0, entry.total - doneScenes);
+    entry.done = entry.total > 0 && entry.left === 0;
   });
 
   return map;

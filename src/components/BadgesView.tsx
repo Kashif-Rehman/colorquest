@@ -111,7 +111,7 @@ export function BadgesView({ badges, streakDays, onNavigate }: BadgesViewProps) 
 
       {/* Exact Stitch 4-Column Badge Grid */}
       <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
-        {visible.map((badge, idx) => (
+        {visible.map((badge) => (
           <button
             key={badge.id}
             type="button"
@@ -139,12 +139,12 @@ export function BadgesView({ badges, streakDays, onNavigate }: BadgesViewProps) 
                   className={`px-2.5 py-1 rounded-full text-[12px] font-semibold tabular-nums ${
                     badge.unlocked
                       ? 'bg-secondary-container text-on-secondary-container'
-                      : idx === 0
+                      : badge.progress > 0
                         ? 'bg-surface text-primary'
                         : 'bg-surface text-ink-muted'
                   }`}
                 >
-                  {badge.unlocked ? 'Unlocked' : idx === 0 ? 'In Progress' : `${badge.pct}%`}
+                  {badge.unlocked ? 'Unlocked' : badge.progress > 0 ? 'In Progress' : `${badge.pct}%`}
                 </span>
               </div>
 
@@ -169,7 +169,7 @@ export function BadgesView({ badges, streakDays, onNavigate }: BadgesViewProps) 
                 <div className="w-full h-2 rounded-full bg-surface overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
-                      idx === 0 ? 'bg-primary' : 'bg-tertiary'
+                      badge.progress > 0 ? 'bg-primary' : 'bg-tertiary'
                     }`}
                     style={{ width: `${badge.pct}%` }}
                   />

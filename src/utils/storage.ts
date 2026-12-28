@@ -1,11 +1,12 @@
 import { PersistedStudioState, SceneId } from '../types';
+import { DAILY_SCENES } from '../data/dailyScenes';
 import { SCENES } from '../data/scenes';
 
 const STORAGE_KEY = 'colorquest_atlas_state_v8';
 
 export function createDefaultState(): PersistedStudioState {
   const scenes = {} as PersistedStudioState['scenes'];
-  SCENES.forEach((s) => {
+  [...SCENES, ...DAILY_SCENES].forEach((s) => {
     scenes[s.id] = {
       fills: {},
       completedRegionIds: [],
@@ -15,7 +16,7 @@ export function createDefaultState(): PersistedStudioState {
 
   return {
     version: 8,
-    activeSceneId: 'worldmap',
+    activeSceneId: 'map-easy-cove',
     activePaletteId: 'coral-lagoon',
     preferences: {
       alphabetHints: true,
@@ -32,11 +33,12 @@ export function createDefaultState(): PersistedStudioState {
 
 export function createBlankState(current: PersistedStudioState): PersistedStudioState {
   const scenes = {} as PersistedStudioState['scenes'];
-  SCENES.forEach((s) => {
+  [...SCENES, ...DAILY_SCENES].forEach((s) => {
     scenes[s.id] = { fills: {}, completedRegionIds: [], sampleFilled: false };
   });
   return {
     ...current,
+    activeSceneId: 'map-easy-cove',
     scenes,
     dailyCompleted: false,
     streakDays: 1,
@@ -52,9 +54,10 @@ export function loadStudioState(): PersistedStudioState {
     return {
       version: 8,
       activeSceneId:
-        parsed.activeSceneId && SCENES.some((s) => s.id === parsed.activeSceneId)
+        parsed.activeSceneId &&
+        [...SCENES, ...DAILY_SCENES].some((s) => s.id === parsed.activeSceneId)
           ? parsed.activeSceneId
-          : 'worldmap',
+          : 'map-easy-cove',
       activePaletteId: parsed.activePaletteId ?? fallback.activePaletteId,
       preferences: {
         alphabetHints: parsed.preferences?.alphabetHints ?? fallback.preferences.alphabetHints,

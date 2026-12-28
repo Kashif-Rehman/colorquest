@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PersistedStudioState, SceneCategory, SceneId } from '../types';
-import { SCENE_CATEGORIES, getAllScenes, getResolvedSceneStats } from '../data/scenes';
+import {
+  SCENE_CATEGORIES,
+  computeCategoryUnlockMap,
+  getAllScenes,
+  getResolvedSceneStats,
+  getSceneDifficulty,
+  sortScenesByDifficulty,
+} from '../data/scenes';
 import { Icon } from './Icon';
 import { PaginationBar } from './PaginationBar';
 import { SceneSvg } from './SceneSvg';
@@ -43,9 +50,14 @@ export function ThemeGalleryView({ state, onOpenScene }: ThemeGalleryViewProps) 
 
   const allScenes = getAllScenes();
 
+  const unlockMap = useMemo(
+    () => computeCategoryUnlockMap(allScenes, state.scenes),
+    [allScenes, state.scenes]
+  );
+
   const visibleScenes = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return allScenes.filter((s) => {
+    const filtered = allScenes.filter((s) => {
       if (filter !== 'all' && s.category !== filter) return false;
       if (mood !== 'all' && getSceneMood(s.preferredPalette, s.id) !== mood) return false;
       if (!q) return true;
@@ -55,6 +67,7 @@ export function ThemeGalleryView({ state, onOpenScene }: ThemeGalleryViewProps) 
         s.description.toLowerCase().includes(q)
       );
     });
+    return sortScenesByDifficulty(filtered);
   }, [allScenes, filter, mood, query]);
 
   useEffect(() => {
@@ -75,16 +88,17 @@ export function ThemeGalleryView({ state, onOpenScene }: ThemeGalleryViewProps) 
 
   const resumeCandidate = useMemo(() => {
     const active = allScenes.find((s) => s.id === state.activeSceneId);
-    if (active) {
+    if (active && (unlockMap.get(active.id)?.unlocked ?? true)) {
       const st = getResolvedSceneStats(active, state.scenes[active.id]);
       if (st.painted > 0 && !st.isComplete) return { scene: active, stats: st };
     }
-    for (const s of allScenes) {
+    for (const s of sortScenesByDifficulty(allScenes)) {
+      if (!(unlockMap.get(s.id)?.unlocked ?? true)) continue;
       const st = getResolvedSceneStats(s, state.scenes[s.id]);
       if (st.painted > 0 && !st.isComplete) return { scene: s, stats: st };
     }
     return null;
-  }, [allScenes, state.activeSceneId, state.scenes]);
+  }, [allScenes, state.activeSceneId, state.scenes, unlockMap]);
 
   const hasExtraFilter = mood !== 'all' || viewMode !== 'artwork';
 
@@ -271,6 +285,10 @@ export function ThemeGalleryView({ state, onOpenScene }: ThemeGalleryViewProps) 
             const saved = state.scenes[scene.id];
             const fills = saved?.fills ?? {};
             const stats = getResolvedSceneStats(scene, saved);
+            const difficulty = getSceneDifficulty(scene);
+            const unlock = unlockMap.get(scene.id);
+            const unlocked = unlock ? unlock.unlocked : true;
+            const lockedByTitle = unlock?.lockedBy?.title;
 
             const artworkImg = scene.previewImage || scene.mapDesignImage;
 
@@ -286,7 +304,11 @@ export function ThemeGalleryView({ state, onOpenScene }: ThemeGalleryViewProps) 
               <article
                 key={scene.id}
                 onClick={() => onOpenScene(scene.id)}
-                className="flex flex-col bg-surface-lowest border border-outline-variant rounded-[16px] overflow-hidden group cursor-pointer hover:border-primary/60 transition-colors studio-shadow-sm"
+                className={`flex flex-col bg-surface-lowest border rounded-[16px] overflow-hidden group cursor-pointer transition-colors studio-shadow-sm ${
+                  unlocked
+                    ? 'border-outline-variant hover:border-primary/60'
+                    : 'border-outline-variant/80'
+                }`}
               >
                 <div className="relative aspect-[16/10] bg-surface-low overflow-hidden">
                   {viewMode === 'artwork' && artworkImg ? (
@@ -295,7 +317,9 @@ export function ThemeGalleryView({ state, onOpenScene }: ThemeGalleryViewProps) 
                       alt={scene.title}
                       referrerPolicy="no-referrer"
                       decoding="async"
-                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      className={`w-full h-full object-cover transition-transform duration-300 ${
+                        unlocked ? 'group-hover:scale-105' : 'grayscale-[75%] opacity-65'
+                      }`}
                     />
                   ) : canvasImg ? (
                     <img
@@ -303,9 +327,9 @@ export function ThemeGalleryView({ state, onOpenScene }: ThemeGalleryViewProps) 
                       alt={`${scene.title} progress`}
                       referrerPolicy="no-referrer"
                       decoding="async"
-                      className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${
-                        isMonochromeFallback ? 'grayscale contrast-125 opacity-60' : ''
-                      }`}
+                      className={`w-full h-full object-cover transition-transform duration-300 ${
+                        unlocked ? 'group-hover:scale-105' : 'grayscale-[75%] opacity-65'
+                      } ${isMonochromeFallback ? 'grayscale contrast-125 opacity-60' : ''}`}
                     />
                   ) : (
                     <SceneSvg
@@ -315,7 +339,19 @@ export function ThemeGalleryView({ state, onOpenScene }: ThemeGalleryViewProps) 
                       hideLabelsAfterFill
                     />
                   )}
-                  {stats.isComplete && (
+                  {!unlocked && (
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent flex flex-col items-center justify-center gap-1 p-3 text-center text-white">
+                      <span className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center">
+                        <Icon name="lock" className="text-[20px]" />
+                      </span>
+                      {lockedByTitle && (
+                        <span className="text-[11.5px] font-medium text-white/90 line-clamp-2 max-w-[220px]">
+                          Finish {lockedByTitle}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {unlocked && stats.isComplete && (
                     <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary text-on-secondary text-[11px] font-semibold shadow-sm">
                       <Icon name="check" className="text-[14px]" />
                       Done
@@ -325,15 +361,30 @@ export function ThemeGalleryView({ state, onOpenScene }: ThemeGalleryViewProps) 
 
                 <div className="px-4 py-3 flex items-center justify-between gap-3">
                   <div className="flex flex-col min-w-0">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted truncate">
+                      <span>{difficulty}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate">{scene.categoryLabel}</span>
+                      {unlock && unlock.totalInCategory > 1 && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums shrink-0">
+                            {unlock.orderInCategory}/{unlock.totalInCategory}
+                          </span>
+                        </>
+                      )}
+                    </div>
                     <h2 className="font-headline text-[16.5px] font-semibold text-ink truncate leading-snug">
                       {scene.title}
                     </h2>
                     <span className="text-[12px] text-ink-muted truncate">
-                      {stats.isComplete
-                        ? 'Completed'
-                        : stats.painted > 0
-                          ? `${stats.pct}% painted`
-                          : scene.categoryLabel}
+                      {!unlocked
+                        ? `Locked · Complete step ${Math.max(1, (unlock?.orderInCategory ?? 2) - 1)}`
+                        : stats.isComplete
+                          ? 'Completed'
+                          : stats.painted > 0
+                            ? `${stats.pct}% painted`
+                            : 'Ready to paint'}
                     </span>
                   </div>
 
@@ -343,13 +394,25 @@ export function ThemeGalleryView({ state, onOpenScene }: ThemeGalleryViewProps) 
                       e.stopPropagation();
                       onOpenScene(scene.id);
                     }}
-                    className="shrink-0 inline-flex items-center justify-center h-8 px-3.5 bg-primary text-on-primary rounded-full text-[12.5px] font-semibold hover:bg-primary-container transition-colors"
+                    className={`shrink-0 inline-flex items-center justify-center h-8 px-3.5 rounded-full text-[12.5px] font-semibold transition-colors ${
+                      !unlocked
+                        ? 'bg-surface-high text-ink-muted border border-outline-variant'
+                        : stats.isComplete
+                          ? 'bg-secondary-container text-on-secondary-container'
+                          : 'bg-primary text-on-primary hover:bg-primary-container'
+                    }`}
                   >
-                    {stats.isComplete ? 'View' : stats.painted > 0 ? 'Continue' : 'Paint'}
+                    {!unlocked
+                      ? 'Locked'
+                      : stats.isComplete
+                        ? 'View'
+                        : stats.painted > 0
+                          ? 'Continue'
+                          : 'Paint'}
                   </button>
                 </div>
 
-                {stats.painted > 0 && !stats.isComplete && (
+                {unlocked && stats.painted > 0 && !stats.isComplete && (
                   <div className="h-1 w-full bg-surface-high">
                     <div
                       className="h-full bg-secondary transition-all duration-300"

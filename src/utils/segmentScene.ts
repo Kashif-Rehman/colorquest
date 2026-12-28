@@ -24,6 +24,8 @@ export interface DiscoveredRegion {
   maxY: number;
   /** Pixel indices inside this region (stored flat for instant O(area) fill!) */
   pixels: Int32Array;
+  /** True when this region belongs to the second color of a built-in Duo swatch */
+  isDuoSecondary?: boolean;
 }
 
 export interface SegmentedScene {
@@ -35,8 +37,12 @@ export interface SegmentedScene {
   regionIdMap: Int32Array;
   /** Pixel -> nearest DiscoveredRegion.id across ALL 100% of pixels (guarantees zero empty holes on completion) */
   fullOwnerMap: Int32Array;
-  /** Crisp transparent-background ink line-art overlay ready to composite on top */
+  /** Crisp transparent-background ink line-art overlay ready to composite on top & export at 4K/8K */
   inkImageData: ImageData;
+  /** Infinite-resolution smoothed vector SVG path for color-source scenes (stays razor-sharp at 1200% zoom!) */
+  contourPathD: string | null;
+  /** Exact closed SVG boundary path per region (evenodd) matching contourPathD to 0.00px */
+  regionPathDs: string[];
   /** All playable enclosed regions */
   regions: DiscoveredRegion[];
   /** True-to-photo palette extracted directly from preview artwork (or the selected preset palette) */
@@ -56,6 +62,34 @@ interface StageConfig {
 const FULL_SET: LetterCode[] = ALL_LETTERS;
 
 function getStageConfig(scene: SceneDef): StageConfig {
+  if (scene.id.includes('-easy-')) {
+    const tier = scene.stage ?? 1;
+    if (tier <= 1) {
+      return {
+        minArea: 140,
+        maxRegions: 150,
+        minInnerRadius: 3.1,
+        allowedLetters: FULL_SET.slice(0, 22),
+        inkThreshold: 204,
+      };
+    }
+    if (tier === 2) {
+      return {
+        minArea: 115,
+        maxRegions: 185,
+        minInnerRadius: 2.8,
+        allowedLetters: FULL_SET.slice(0, 26),
+        inkThreshold: 204,
+      };
+    }
+    return {
+      minArea: 95,
+      maxRegions: 220,
+      minInnerRadius: 2.5,
+      allowedLetters: FULL_SET.slice(0, 30),
+      inkThreshold: 204,
+    };
+  }
   switch (scene.id) {
     case 'worldmap':
       return {
@@ -398,7 +432,7 @@ function buildAdaptivePhotoPalette(
   scene: SceneDef,
   regionRgbs: Array<[number, number, number]>,
   regionAreas: number[]
-): { palette: PaletteDef; regionLetters: LetterCode[] } {
+): { palette: PaletteDef; regionLetters: LetterCode[]; regionIsSecondary: boolean[] } {
   interface Cluster {
     sumR: number;
     sumG: number;
@@ -470,22 +504,114 @@ function buildAdaptivePhotoPalette(
     return lb - la;
   });
 
-  const swatches: SwatchDef[] = clusters.map((c, idx) => {
-    const hex = rgbToHex(c.r, c.g, c.b);
-    const lum = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+  // On difficult / high-path maps, automatically combine pairs of closely related
+  // neighboring shades into built-in split 2-color Duo swatches (e.g., #50 shows 2 colors at once!)
+  const enableAutoDuo =
+    clusters.length >= 16 &&
+    (regionRgbs.length >= 480 || scene.difficulty === 'Hard' || scene.difficulty === 'Master');
+
+  interface SwatchGroup {
+    primary: Cluster;
+    secondary: Cluster | null;
+  }
+
+  const groups: SwatchGroup[] = [];
+  if (enableAutoDuo) {
+    const MAX_DUO_DIST_SQ = 38 * 38;
+    const targetPairs = Math.max(2, Math.floor(clusters.length * 0.24));
+
+    interface PairCand {
+      i: number;
+      j: number;
+      score: number;
+    }
+    const candidates: PairCand[] = [];
+    for (let i = 0; i < clusters.length - 1; i++) {
+      const a = clusters[i];
+      const b = clusters[i + 1];
+      const distSq = perceptualDistSq(a.r, a.g, a.b, b.r, b.g, b.b);
+      if (distSq > MAX_DUO_DIST_SQ) continue;
+      // Favor pairing close harmonious shades and smaller cluster counts so difficult maps feel cleaner
+      const sizePenalty = (a.members.length + b.members.length) * 60;
+      candidates.push({ i, j: i + 1, score: distSq + sizePenalty });
+    }
+    candidates.sort((x, y) => x.score - y.score);
+
+    const pairedIndices = new Map<number, number>();
+    const consumed = new Set<number>();
+    let created = 0;
+    for (const c of candidates) {
+      if (created >= targetPairs) break;
+      if (consumed.has(c.i) || consumed.has(c.j)) continue;
+      pairedIndices.set(c.i, c.j);
+      consumed.add(c.i);
+      consumed.add(c.j);
+      created++;
+    }
+
+    for (let i = 0; i < clusters.length; i++) {
+      if (pairedIndices.has(i)) {
+        const j = pairedIndices.get(i)!;
+        const a = clusters[i];
+        const b = clusters[j];
+        // Dominant shade becomes primary hex, companion shade becomes secondaryHex
+        if (b.weight > a.weight) {
+          groups.push({ primary: b, secondary: a });
+        } else {
+          groups.push({ primary: a, secondary: b });
+        }
+      } else if (!consumed.has(i)) {
+        groups.push({ primary: clusters[i], secondary: null });
+      }
+    }
+  } else {
+    for (const c of clusters) {
+      groups.push({ primary: c, secondary: null });
+    }
+  }
+
+  let duoCount = 0;
+  const swatches: SwatchDef[] = groups.map((g, idx) => {
+    const p = g.primary;
+    const hex = rgbToHex(p.r, p.g, p.b);
+    const nameA = describePhotoColor(p.r, p.g, p.b);
+    const lum = 0.299 * p.r + 0.587 * p.g + 0.114 * p.b;
+
+    if (g.secondary) {
+      duoCount++;
+      const s = g.secondary;
+      const secondaryHex = rgbToHex(s.r, s.g, s.b);
+      const nameB = describePhotoColor(s.r, s.g, s.b);
+      return {
+        letter: indexToLetter(idx + 1),
+        name: nameA === nameB ? `${nameA} Duo` : `${nameA} + ${nameB}`,
+        hex,
+        secondaryHex,
+        darkText: lum > 152,
+      };
+    }
+
     return {
       letter: indexToLetter(idx + 1),
-      name: describePhotoColor(c.r, c.g, c.b),
+      name: nameA,
       hex,
       darkText: lum > 152,
     };
   });
 
   const regionLetters: LetterCode[] = new Array(regionRgbs.length).fill(indexToLetter(1));
-  clusters.forEach((c, idx) => {
+  const regionIsSecondary: boolean[] = new Array(regionRgbs.length).fill(false);
+  groups.forEach((g, idx) => {
     const letter = indexToLetter(idx + 1);
-    for (const mIdx of c.members) {
+    for (const mIdx of g.primary.members) {
       regionLetters[mIdx] = letter;
+      regionIsSecondary[mIdx] = false;
+    }
+    if (g.secondary) {
+      for (const mIdx of g.secondary.members) {
+        regionLetters[mIdx] = letter;
+        regionIsSecondary[mIdx] = true;
+      }
     }
   });
 
@@ -503,11 +629,15 @@ function buildAdaptivePhotoPalette(
     palette: {
       id: scene.preferredPalette ?? 'terracotta-teal',
       name: 'Original Photo Colors',
-      subtitle: `${swatches.length} true shades matched directly from the photo`,
+      subtitle:
+        duoCount > 0
+          ? `${swatches.length} swatches (${duoCount} duo) matched from the photo`
+          : `${swatches.length} true shades matched directly from the photo`,
       previewHexes: previewHexes.length > 0 ? previewHexes : ['#C24D2C', '#2A7F62', '#3B82B6', '#F4B942'],
       swatches,
     },
     regionLetters,
+    regionIsSecondary,
   };
 }
 
@@ -548,14 +678,405 @@ function deterministicHash(seed: number): number {
   return (x ^ (x >>> 16)) >>> 0;
 }
 
+interface SeamChain {
+  startV: number;
+  endV: number;
+  closed: boolean;
+  oL: number;
+  oR: number;
+  xs: number[];
+  ys: number[];
+}
+
 /**
- * Build a razor-sharp 2048x1152 transparent-background ink overlay directly from
- * the native high-resolution illustration so outlines stay crisp even at 500% zoom.
+ * Extract smooth, infinite-resolution vector SVG contour paths AND exact per-region
+ * closed boundary paths (evenodd) from the region owner map. Because every region
+ * shares the exact same smoothed seam chains with `contourPathD`, painted fills,
+ * swatch highlights, and ink outlines align to 0.00px at any zoom (up to 1200%+).
+ */
+function buildVectorContours(
+  fullOwnerMap: Int32Array,
+  regionCount: number,
+  includeInteriorContours: boolean
+): { contourPathD: string | null; regionPathDs: string[] } {
+  const VW = SEG_W + 1;
+  const VH = SEG_H + 1;
+  const vCount = VW * VH;
+
+  // Store undirected edges with exact left/right owners relative to va -> vb
+  const edgesA: number[] = [];
+  const edgesB: number[] = [];
+  const edgeOL: number[] = [];
+  const edgeOR: number[] = [];
+  const deg = new Uint8Array(vCount);
+
+  const pushEdge = (va: number, vb: number, oL: number, oR: number) => {
+    edgesA.push(va);
+    edgesB.push(vb);
+    edgeOL.push(oL);
+    edgeOR.push(oR);
+    deg[va]++;
+    deg[vb]++;
+  };
+
+  // Horizontal edges (va -> vb goes RIGHT (+1,0): top is LEFT, bottom is RIGHT)
+  for (let y = 0; y <= SEG_H; y++) {
+    const vRow = y * VW;
+    const topRow = (y - 1) * SEG_W;
+    const botRow = y * SEG_W;
+    for (let x = 0; x < SEG_W; x++) {
+      const topO = y > 0 ? fullOwnerMap[topRow + x] : -1;
+      const botO = y < SEG_H ? fullOwnerMap[botRow + x] : -1;
+      if (topO !== botO) {
+        pushEdge(vRow + x, vRow + x + 1, topO, botO);
+      }
+    }
+  }
+
+  // Vertical edges (va -> vb goes DOWN (0,+1): rightPix is LEFT, leftPix is RIGHT)
+  for (let y = 0; y < SEG_H; y++) {
+    const row = y * SEG_W;
+    const vRow = y * VW;
+    for (let x = 0; x <= SEG_W; x++) {
+      const leftPixO = x > 0 ? fullOwnerMap[row + x - 1] : -1;
+      const rightPixO = x < SEG_W ? fullOwnerMap[row + x] : -1;
+      if (leftPixO !== rightPixO) {
+        pushEdge(vRow + x, vRow + VW + x, rightPixO, leftPixO);
+      }
+    }
+  }
+
+  const eCount = edgesA.length;
+  if (eCount === 0) {
+    return {
+      contourPathD: includeInteriorContours ? '' : null,
+      regionPathDs: new Array<string>(regionCount).fill(''),
+    };
+  }
+
+  // CSR adjacency list: each vertex has at most 4 grid edges
+  const head = new Int32Array(vCount);
+  let cursor = 0;
+  for (let v = 0; v < vCount; v++) {
+    head[v] = cursor;
+    cursor += deg[v];
+  }
+  const adjEdge = new Int32Array(cursor);
+  const writePtr = new Int32Array(head);
+  for (let e = 0; e < eCount; e++) {
+    adjEdge[writePtr[edgesA[e]]++] = e;
+    adjEdge[writePtr[edgesB[e]]++] = e;
+  }
+
+  const visited = new Uint8Array(eCount);
+  const chains: SeamChain[] = [];
+  const contourParts: string[] = [];
+
+  const fmt = (n: number) => {
+    const r = Math.round(n * 10) / 10;
+    return Number.isInteger(r) ? `${r}` : r.toFixed(1);
+  };
+
+  const smoothAndStore = (
+    startV: number,
+    endV: number,
+    pts: number[],
+    closed: boolean,
+    oL: number,
+    oR: number
+  ) => {
+    const len = pts.length / 2;
+    if (len < 2) return;
+
+    // Only smooth interior seams; keep frame border edges perfectly flush to canvas corners
+    const isFrameEdge = oL < 0 || oR < 0;
+    let curr = pts;
+    if (!isFrameEdge) {
+      for (let pass = 0; pass < 2; pass++) {
+        const next = new Array<number>(curr.length);
+        for (let i = 0; i < len; i++) {
+          if (!closed && (i === 0 || i === len - 1)) {
+            next[i * 2] = curr[i * 2];
+            next[i * 2 + 1] = curr[i * 2 + 1];
+            continue;
+          }
+          const prevIdx = (i - 1 + len) % len;
+          const nextIdx = (i + 1) % len;
+          next[i * 2] = curr[prevIdx * 2] * 0.25 + curr[i * 2] * 0.5 + curr[nextIdx * 2] * 0.25;
+          next[i * 2 + 1] =
+            curr[prevIdx * 2 + 1] * 0.25 + curr[i * 2 + 1] * 0.5 + curr[nextIdx * 2 + 1] * 0.25;
+        }
+        curr = next;
+      }
+    }
+
+    // Light collinear simplification cuts SVG size significantly without losing curves
+    const simpX: number[] = [curr[0]];
+    const simpY: number[] = [curr[1]];
+    for (let i = 1; i < len - 1; i++) {
+      const ax = simpX[simpX.length - 1];
+      const ay = simpY[simpY.length - 1];
+      const bx = curr[i * 2];
+      const by = curr[i * 2 + 1];
+      const cx = curr[(i + 1) * 2];
+      const cy = curr[(i + 1) * 2 + 1];
+      const dx = cx - ax;
+      const dy = cy - ay;
+      const dLen = Math.hypot(dx, dy);
+      if (dLen > 0.001) {
+        const perp = Math.abs(dx * (ay - by) - (ax - bx) * dy) / dLen;
+        if (perp < 0.16 && (isFrameEdge || dLen < 12)) continue;
+      }
+      simpX.push(bx);
+      simpY.push(by);
+    }
+    simpX.push(curr[(len - 1) * 2]);
+    simpY.push(curr[(len - 1) * 2 + 1]);
+
+    chains.push({ startV, endV, closed, oL, oR, xs: simpX, ys: simpY });
+
+    if (includeInteriorContours && !isFrameEdge) {
+      let d = `M${fmt(simpX[0])} ${fmt(simpY[0])}`;
+      for (let i = 1; i < simpX.length; i++) {
+        d += `L${fmt(simpX[i])} ${fmt(simpY[i])}`;
+      }
+      if (closed) d += 'Z';
+      contourParts.push(d);
+    }
+  };
+
+  const traceFrom = (startV: number, startE: number) => {
+    const fwd = edgesA[startE] === startV;
+    const oL = fwd ? edgeOL[startE] : edgeOR[startE];
+    const oR = fwd ? edgeOR[startE] : edgeOL[startE];
+
+    const pts: number[] = [startV % VW, (startV / VW) | 0];
+    let curV = startV;
+    let curE = startE;
+    let closed = false;
+
+    while (true) {
+      visited[curE] = 1;
+      const nextV = edgesA[curE] === curV ? edgesB[curE] : edgesA[curE];
+      if (nextV === startV && pts.length >= 4) {
+        closed = true;
+        curV = nextV;
+        break;
+      }
+      pts.push(nextV % VW, (nextV / VW) | 0);
+      curV = nextV;
+      if (deg[curV] !== 2) break;
+
+      const s = head[curV];
+      const eEnd = s + deg[curV];
+      let found = -1;
+      for (let k = s; k < eEnd; k++) {
+        const cand = adjEdge[k];
+        if (visited[cand] === 0) {
+          found = cand;
+          break;
+        }
+      }
+      if (found < 0) break;
+      curE = found;
+    }
+
+    smoothAndStore(startV, curV, pts, closed, oL, oR);
+  };
+
+  // Pass 1: trace open chains starting strictly from junction/corner vertices (deg !== 2)
+  for (let e = 0; e < eCount; e++) {
+    if (visited[e] === 1) continue;
+    if (deg[edgesA[e]] !== 2) {
+      traceFrom(edgesA[e], e);
+    } else if (deg[edgesB[e]] !== 2) {
+      traceFrom(edgesB[e], e);
+    }
+  }
+
+  // Pass 2: remaining unvisited edges form pure closed loops
+  for (let e = 0; e < eCount; e++) {
+    if (visited[e] === 0) traceFrom(edgesA[e], e);
+  }
+
+  // Assemble exact closed region boundary SVG paths (interior kept on RIGHT side -> evenodd)
+  interface DirSeg {
+    chainIdx: number;
+    forward: boolean;
+    startV: number;
+    endV: number;
+    used: boolean;
+  }
+
+  const regionParts: string[][] = Array.from({ length: regionCount }, () => []);
+  const regionOpenSegs: DirSeg[][] = Array.from({ length: regionCount }, () => []);
+
+  for (let ci = 0; ci < chains.length; ci++) {
+    const ch = chains[ci];
+    if (ch.closed) {
+      const xs = ch.xs;
+      const ys = ch.ys;
+      let d = `M${fmt(xs[0])} ${fmt(ys[0])}`;
+      for (let i = 1; i < xs.length; i++) {
+        d += `L${fmt(xs[i])} ${fmt(ys[i])}`;
+      }
+      d += 'Z';
+      if (ch.oR >= 0 && ch.oR < regionCount) regionParts[ch.oR].push(d);
+      if (ch.oL >= 0 && ch.oL < regionCount) regionParts[ch.oL].push(d);
+    } else {
+      if (ch.oR >= 0 && ch.oR < regionCount) {
+        regionOpenSegs[ch.oR].push({
+          chainIdx: ci,
+          forward: true,
+          startV: ch.startV,
+          endV: ch.endV,
+          used: false,
+        });
+      }
+      if (ch.oL >= 0 && ch.oL < regionCount) {
+        regionOpenSegs[ch.oL].push({
+          chainIdx: ci,
+          forward: false,
+          startV: ch.endV,
+          endV: ch.startV,
+          used: false,
+        });
+      }
+    }
+  }
+
+  const TWO_PI = Math.PI * 2;
+  const pickRightTurn = (inDx: number, inDy: number, cands: DirSeg[]): DirSeg => {
+    const aBack = Math.atan2(-inDy, -inDx);
+    let best = cands[0];
+    let bestScore = Infinity;
+    for (let i = 0; i < cands.length; i++) {
+      const seg = cands[i];
+      const ch = chains[seg.chainIdx];
+      const n = ch.xs.length;
+      const ox = seg.forward ? ch.xs[1] - ch.xs[0] : ch.xs[n - 2] - ch.xs[n - 1];
+      const oy = seg.forward ? ch.ys[1] - ch.ys[0] : ch.ys[n - 2] - ch.ys[n - 1];
+      const aOut = Math.atan2(oy, ox);
+      const ccwFromBack = (aBack - aOut + TWO_PI) % TWO_PI;
+      if (ccwFromBack < bestScore) {
+        bestScore = ccwFromBack;
+        best = seg;
+      }
+    }
+    return best;
+  };
+
+  for (let r = 0; r < regionCount; r++) {
+    const segs = regionOpenSegs[r];
+    if (segs.length === 0) continue;
+
+    const byStart = new Map<number, DirSeg[]>();
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      let arr = byStart.get(s.startV);
+      if (!arr) {
+        arr = [];
+        byStart.set(s.startV, arr);
+      }
+      arr.push(s);
+    }
+
+    for (let i = 0; i < segs.length; i++) {
+      const first = segs[i];
+      if (first.used) continue;
+
+      const loopStartV = first.startV;
+      let cur = first;
+      let loopD = '';
+      let firstPt = true;
+      let inDx = 1;
+      let inDy = 0;
+
+      while (true) {
+        cur.used = true;
+        const ch = chains[cur.chainIdx];
+        const xs = ch.xs;
+        const ys = ch.ys;
+        const len = xs.length;
+
+        if (cur.forward) {
+          for (let k = 0; k < len - 1; k++) {
+            const prefix = firstPt ? 'M' : 'L';
+            firstPt = false;
+            loopD += `${prefix}${fmt(xs[k])} ${fmt(ys[k])}`;
+          }
+          inDx = xs[len - 1] - xs[len - 2];
+          inDy = ys[len - 1] - ys[len - 2];
+        } else {
+          for (let k = len - 1; k >= 1; k--) {
+            const prefix = firstPt ? 'M' : 'L';
+            firstPt = false;
+            loopD += `${prefix}${fmt(xs[k])} ${fmt(ys[k])}`;
+          }
+          inDx = xs[0] - xs[1];
+          inDy = ys[0] - ys[1];
+        }
+
+        const nextV = cur.endV;
+        if (nextV === loopStartV) break;
+
+        const list = byStart.get(nextV);
+        if (!list) break;
+        const unused: DirSeg[] = [];
+        for (let k = 0; k < list.length; k++) {
+          if (!list[k].used) unused.push(list[k]);
+        }
+        if (unused.length === 0) break;
+        cur = unused.length === 1 ? unused[0] : pickRightTurn(inDx, inDy, unused);
+      }
+
+      if (loopD) {
+        regionParts[r].push(`${loopD}Z`);
+      }
+    }
+  }
+
+  return {
+    contourPathD: includeInteriorContours ? contourParts.join('') : null,
+    regionPathDs: regionParts.map((arr) => arr.join('')),
+  };
+}
+
+/**
+ * Render the smooth vector contour path into a razor-sharp 4K (3840x2160) raster
+ * overlay for crisp PNG snapshots and 4K/8K exports.
+ */
+function renderContourPath4K(contourPathD: string): ImageData {
+  const hiCanvas = document.createElement('canvas');
+  hiCanvas.width = INK_W;
+  hiCanvas.height = INK_H;
+  const hiCtx = hiCanvas.getContext('2d')!;
+  if (contourPathD) {
+    hiCtx.save();
+    hiCtx.scale(INK_W / SEG_W, INK_H / SEG_H);
+    hiCtx.strokeStyle = '#1B1713';
+    hiCtx.lineWidth = 1.05;
+    hiCtx.lineCap = 'round';
+    hiCtx.lineJoin = 'round';
+    hiCtx.stroke(new Path2D(contourPathD));
+    hiCtx.restore();
+  }
+  return hiCtx.getImageData(0, 0, INK_W, INK_H);
+}
+
+/**
+ * Build a razor-sharp 3840x2160 transparent-background ink overlay cleanly from
+ * either the exact vector contour path (for color photos) or native line art (for B&W maps).
  */
 function buildHiResInkImageData(
   isColorSource: boolean,
-  lineImg: HTMLImageElement
+  lineImg: HTMLImageElement,
+  contourPathD: string | null
 ): ImageData {
+  if (isColorSource && contourPathD !== null) {
+    return renderContourPath4K(contourPathD);
+  }
+
   const hiCanvas = document.createElement('canvas');
   hiCanvas.width = INK_W;
   hiCanvas.height = INK_H;
@@ -570,120 +1091,43 @@ function buildHiResInkImageData(
   const out = new ImageData(INK_W, INK_H);
   const dst = out.data;
   const total = INK_W * INK_H;
+  const mask = new Uint8Array(total);
+  const alphaBuf = new Uint8Array(total);
 
-  if (isColorSource) {
-    // High-res adaptive local darkness + color-edge extractor (for full-color scenes)
-    const stride = INK_W + 1;
-    const lumBuf = new Float32Array(total);
-    const integral = new Float64Array(stride * (INK_H + 1));
-
-    for (let y = 0; y < INK_H; y++) {
-      let rowSum = 0;
-      const rowOffset = y * INK_W;
-      const intRow = (y + 1) * stride;
-      const prevIntRow = y * stride;
-      for (let x = 0; x < INK_W; x++) {
-        const i = rowOffset + x;
-        const p = i * 4;
-        const lum = 0.299 * src[p] + 0.587 * src[p + 1] + 0.114 * src[p + 2];
-        lumBuf[i] = lum;
-        rowSum += lum;
-        integral[intRow + x + 1] = integral[prevIntRow + x + 1] + rowSum;
-      }
-    }
-
-    const r = 14;
-    const candidate = new Uint8Array(total);
-    const inkAlpha = new Uint8Array(total);
-
-    for (let y = 1; y < INK_H - 1; y++) {
-      const y0 = Math.max(0, y - r);
-      const y1 = Math.min(INK_H - 1, y + r);
-      const rowOffset = y * INK_W;
-      for (let x = 1; x < INK_W - 1; x++) {
-        const x0 = Math.max(0, x - r);
-        const x1 = Math.min(INK_W - 1, x + r);
-        const area = (x1 - x0 + 1) * (y1 - y0 + 1);
-        const localSum =
-          integral[(y1 + 1) * stride + (x1 + 1)] -
-          integral[y0 * stride + (x1 + 1)] -
-          integral[(y1 + 1) * stride + x0] +
-          integral[y0 * stride + x0];
-        const localMean = localSum / area;
-
-        const i = rowOffset + x;
-        const lum = lumBuf[i];
-        const diff = localMean - lum;
-
-        const pl = (i - 1) * 4;
-        const pr = (i + 1) * 4;
-        const pt = (i - INK_W) * 4;
-        const pb = (i + INK_W) * 4;
-        const gx =
-          Math.abs(src[pr] - src[pl]) +
-          Math.abs(src[pr + 1] - src[pl + 1]) +
-          Math.abs(src[pr + 2] - src[pl + 2]);
-        const gy =
-          Math.abs(src[pb] - src[pt]) +
-          Math.abs(src[pb + 1] - src[pt + 1]) +
-          Math.abs(src[pb + 2] - src[pt + 2]);
-        const edgeGrad = (gx + gy) * 0.5;
-
-        const p = i * 4;
-        const sat =
-          Math.max(src[p], src[p + 1], src[p + 2]) -
-          Math.min(src[p], src[p + 1], src[p + 2]);
-
-        const isDarkInk = lum < 30 && sat < 45;
-        const isLocalStroke = diff > 23 || (diff > 14 && lum < 105);
-        const isColorBorder = edgeGrad > 110 && diff > 5;
-
-        if (isDarkInk || isLocalStroke || isColorBorder) {
-          candidate[i] = 1;
-          const strength = Math.max(diff * 7.2, isDarkInk ? 255 : 0, edgeGrad * 1.55);
-          inkAlpha[i] = Math.max(120, Math.min(255, Math.round(strength)));
-        }
-      }
-    }
-
-    for (let y = 1; y < INK_H - 1; y++) {
-      const row = y * INK_W;
-      for (let x = 1; x < INK_W - 1; x++) {
-        const i = row + x;
-        if (candidate[i] === 0) continue;
-        const neighbors =
-          candidate[i - 1] +
-          candidate[i + 1] +
-          candidate[i - INK_W] +
-          candidate[i + INK_W] +
-          candidate[i - INK_W - 1] +
-          candidate[i - INK_W + 1] +
-          candidate[i + INK_W - 1] +
-          candidate[i + INK_W + 1];
-        if (neighbors >= 2) {
-          const p = i * 4;
-          dst[p] = 28;
-          dst[p + 1] = 24;
-          dst[p + 2] = 20;
-          dst[p + 3] = inkAlpha[i];
-        }
-      }
-    }
-    return out;
-  }
-
-  // Steep smoothstep alpha ramp removes JPEG paper tint while making ink cores pure & crisp
+  // Ultra-crisp paper cutoff & steep core ramp keep B&W maps razor sharp even when zoomed in
   for (let i = 0; i < total; i++) {
     const p = i * 4;
     const lum = 0.299 * src[p] + 0.587 * src[p + 1] + 0.114 * src[p + 2];
-    if (lum < 214) {
-      const t = Math.max(0, Math.min(1, (214 - lum) / (214 - 135)));
-      // Smoothstep curve keeps borders crisp and anti-aliased with deep solid ink centers
+    if (lum < 190) {
+      const t = Math.max(0, Math.min(1, (190 - lum) / (190 - 140)));
       const s = t * t * (3 - 2 * t);
-      dst[p] = 28;
-      dst[p + 1] = 24;
-      dst[p + 2] = 20;
-      dst[p + 3] = Math.round(s * 255);
+      mask[i] = 1;
+      alphaBuf[i] = Math.round(s * 255);
+    }
+  }
+
+  // Remove isolated dust specks (require at least 2 dark neighbors in 3x3 window)
+  for (let y = 1; y < INK_H - 1; y++) {
+    const row = y * INK_W;
+    for (let x = 1; x < INK_W - 1; x++) {
+      const i = row + x;
+      if (mask[i] === 0) continue;
+      const n =
+        mask[i - 1] +
+        mask[i + 1] +
+        mask[i - INK_W] +
+        mask[i + INK_W] +
+        mask[i - INK_W - 1] +
+        mask[i - INK_W + 1] +
+        mask[i + INK_W - 1] +
+        mask[i + INK_W + 1];
+      if (n >= 2) {
+        const p = i * 4;
+        dst[p] = 22;
+        dst[p + 1] = 19;
+        dst[p + 2] = 16;
+        dst[p + 3] = alphaBuf[i];
+      }
     }
   }
   return out;
@@ -802,9 +1246,9 @@ export function segmentLineArtScene(
         const minC = Math.min(srcData[p], srcData[p + 1], srcData[p + 2]);
         const sat = maxC - minC;
 
-        const isDarkInk = lum < 30 && sat < 45;
-        const isLocalStroke = diff > 24 || (diff > 15 && lum < 105);
-        const isColorBorder = edgeGrad > 118 && diff > 6;
+        const isDarkInk = lum < 18 && sat < 32;
+        const isLocalStroke = diff > 26 || (diff > 18 && lum < 92);
+        const isColorBorder = edgeGrad > 130 && diff > 8;
 
         if (isDarkInk || isLocalStroke || isColorBorder) {
           candidate[i] = 1;
@@ -874,17 +1318,31 @@ export function segmentLineArtScene(
     }
   }
 
-  // Tune region sensitivity for direct color-photo segmentation so small authentic details
-  // (lanterns, flowers, windows, roof tiles, snow rims) remain independently colorable.
-  const effMinArea = useColorGuided ? Math.min(cfg.minArea, 24) : cfg.minArea;
-  const effMinInnerRadius = useColorGuided ? Math.min(cfg.minInnerRadius, 1.45) : cfg.minInnerRadius;
-  const effMaxRegions = useColorGuided ? Math.max(cfg.maxRegions, 900) : cfg.maxRegions;
+  // 80% of baseline hardness (20% easier / slightly larger, cleaner regions) while preserving
+  // 100% bit-exact photo pixels & zero empty gaps. Paired with 2-color Duo Fill on hard maps.
+  const isEasyPack = scene.id.includes('-easy-');
+  const DIFFICULTY_MULTIPLIER = 0.8;
+  const baseMinArea =
+    useColorGuided && !isEasyPack ? Math.min(cfg.minArea, 24) : cfg.minArea;
+  const baseMinInnerRadius =
+    useColorGuided && !isEasyPack ? Math.min(cfg.minInnerRadius, 1.45) : cfg.minInnerRadius;
+  const baseMaxRegions =
+    useColorGuided && !isEasyPack ? Math.max(cfg.maxRegions, 900) : cfg.maxRegions;
 
-  // Color-bounded region growing prevents leaks across un-inked edges (e.g. sky ↔ clouds,
-  // snow ↔ mountain, pink petals ↔ green grass) while keeping flat shaded shapes intact.
-  const STEP_TOL_SQ = 10.5 * 10.5;
-  const MEAN_TOL_SQ = 19 * 19;
-  const SEED_CLEAN_SQ = 7.5 * 7.5;
+  const effMinArea = isEasyPack
+    ? cfg.minArea
+    : Math.max(baseMinArea, Math.round(baseMinArea / DIFFICULTY_MULTIPLIER));
+  const effMinInnerRadius = isEasyPack
+    ? cfg.minInnerRadius
+    : Number((baseMinInnerRadius * 1.1).toFixed(2));
+  const effMaxRegions = isEasyPack
+    ? cfg.maxRegions
+    : Math.max(120, Math.round(baseMaxRegions * DIFFICULTY_MULTIPLIER));
+
+  // Color-bounded region growing prevents leaks across un-inked edges while keeping Easy packs broad & relaxing.
+  const STEP_TOL_SQ = isEasyPack ? 16.5 * 16.5 : 11.5 * 11.5;
+  const MEAN_TOL_SQ = isEasyPack ? 30.0 * 30.0 : 21.0 * 21.0;
+  const SEED_CLEAN_SQ = isEasyPack ? 11.0 * 11.0 : 8.0 * 8.0;
 
   // Raw connected component scan across the entire illustration
   const visited = new Uint8Array(totalPixels);
@@ -1208,6 +1666,7 @@ export function segmentLineArtScene(
 
   let effectivePalette: PaletteDef = palette;
   let photoLetters: LetterCode[] | null = null;
+  let photoIsSecondary: boolean[] | null = null;
   let sampledRgbs: Array<[number, number, number]> | null = null;
 
   if (useAdaptivePhoto && prevData) {
@@ -1216,6 +1675,7 @@ export function segmentLineArtScene(
     const adaptive = buildAdaptivePhotoPalette(scene, sampledRgbs, areas);
     effectivePalette = adaptive.palette;
     photoLetters = adaptive.regionLetters;
+    photoIsSecondary = adaptive.regionIsSecondary;
   }
 
   const regions: DiscoveredRegion[] = selected.map((r, idIdx) => {
@@ -1258,6 +1718,7 @@ export function segmentLineArtScene(
       maxX: r.maxX,
       maxY: r.maxY,
       pixels: r.pixels,
+      isDuoSecondary: photoIsSecondary ? photoIsSecondary[idIdx] : false,
     };
   });
 
@@ -1511,8 +1972,13 @@ export function segmentLineArtScene(
     }
   }
 
-  // Replace overlay ink with crisp 3840x2160 high-resolution transparent ink layer
-  const hiResInk = buildHiResInkImageData(isColorSource, lineImg);
+  // Build infinite-resolution vector SVG contour paths + exact per-region closed vector boundaries
+  const { contourPathD, regionPathDs } = buildVectorContours(
+    fullOwnerMap,
+    regions.length,
+    isColorSource
+  );
+  const hiResInk = buildHiResInkImageData(isColorSource, lineImg, contourPathD);
 
   return {
     width: SEG_W,
@@ -1521,6 +1987,8 @@ export function segmentLineArtScene(
     regionIdMap,
     fullOwnerMap,
     inkImageData: hiResInk,
+    contourPathD,
+    regionPathDs,
     regions,
     effectivePalette,
     photoPixels,

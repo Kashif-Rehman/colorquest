@@ -21,10 +21,22 @@ import {
   SegmentedScene,
   segmentLineArtScene,
 } from '../utils/segmentScene';
+import { PAINT_H, PAINT_W, buildCrispPhotoCanvas } from '../utils/hdPhoto';
 
 const PARCHMENT_BG = '#FAF6EE';
-const SEG_CACHE_VER = 'v15';
+const SEG_CACHE_VER = 'v21';
 const MAX_CACHE_ENTRIES = 3;
+
+// Cache compiled Path2D objects per SegmentedScene so fills & exports stay instantaneous
+const REGION_PATH2D_CACHE = new WeakMap<SegmentedScene, (Path2D | null)[]>();
+
+function getRegionPath2Ds(seg: SegmentedScene): (Path2D | null)[] {
+  const cached = REGION_PATH2D_CACHE.get(seg);
+  if (cached) return cached;
+  const arr = seg.regionPathDs.map((d) => (d ? new Path2D(d) : null));
+  REGION_PATH2D_CACHE.set(seg, arr);
+  return arr;
+}
 
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 12;
@@ -83,22 +95,6 @@ function clampZoom(z: number): number {
   return clamped <= 1.03 ? 1 : Number(clamped.toFixed(2));
 }
 
-function hexToAbgr(hex: string): number {
-  const clean = hex.replace('#', '').trim();
-  const full =
-    clean.length === 3
-      ? clean
-          .split('')
-          .map((c) => c + c)
-          .join('')
-      : clean;
-  const n = parseInt(full, 16);
-  const r = Number.isNaN(n) ? 161 : (n >> 16) & 255;
-  const g = Number.isNaN(n) ? 53 : (n >> 8) & 255;
-  const b = Number.isNaN(n) ? 22 : n & 255;
-  return (255 << 24) | (b << 16) | (g << 8) | r;
-}
-
 function hexToRgbTuple(hex: string): [number, number, number] {
   const clean = hex.replace('#', '').trim();
   const full =
@@ -111,175 +107,6 @@ function hexToRgbTuple(hex: string): [number, number, number] {
   const n = parseInt(full, 16);
   if (Number.isNaN(n)) return [161, 53, 22];
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-function makeAbgr(r: number, g: number, b: number, a = 255): number {
-  return ((a & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
-}
-
-/**
- * Paint or erase a single discovered region's pixels cleanly (with 2px ink-edge tuck
- * so fills sit solidly underneath crisp 4K dark outlines with zero white halos or slivers).
- */
-function paintRegionPixels(
-  buffer: Uint32Array,
-  wallMap: Uint8Array,
-  region: DiscoveredRegion,
-  abgr: number,
-  tuckBorder: boolean
-) {
-  const px = region.pixels;
-  for (let i = 0; i < px.length; i++) {
-    buffer[px[i]] = abgr;
-  }
-
-  if (tuckBorder) {
-    const minY = Math.max(2, region.minY - 2);
-    const maxY = Math.min(SEG_H - 3, region.maxY + 2);
-    const minX = Math.max(2, region.minX - 2);
-    const maxX = Math.min(SEG_W - 3, region.maxX + 2);
-    for (let i = 0; i < px.length; i++) {
-      const idx = px[i];
-      const y = (idx / SEG_W) | 0;
-      const x = idx - y * SEG_W;
-      if (y < minY || y > maxY || x < minX || x > maxX) continue;
-      // Cardinal 1px tuck
-      const l = idx - 1;
-      const r = idx + 1;
-      const t = idx - SEG_W;
-      const b = idx + SEG_W;
-      if (wallMap[l] === 1) {
-        buffer[l] = abgr;
-        if (wallMap[l - 1] === 1) buffer[l - 1] = abgr;
-      }
-      if (wallMap[r] === 1) {
-        buffer[r] = abgr;
-        if (wallMap[r + 1] === 1) buffer[r + 1] = abgr;
-      }
-      if (wallMap[t] === 1) {
-        buffer[t] = abgr;
-        if (wallMap[t - SEG_W] === 1) buffer[t - SEG_W] = abgr;
-      }
-      if (wallMap[b] === 1) {
-        buffer[b] = abgr;
-        if (wallMap[b + SEG_W] === 1) buffer[b + SEG_W] = abgr;
-      }
-      // Diagonal 1px tuck to eliminate corner pinholes
-      if (wallMap[t - 1] === 1) buffer[t - 1] = abgr;
-      if (wallMap[t + 1] === 1) buffer[t + 1] = abgr;
-      if (wallMap[b - 1] === 1) buffer[b - 1] = abgr;
-      if (wallMap[b + 1] === 1) buffer[b + 1] = abgr;
-    }
-  }
-}
-
-/**
- * Copy 100% bit-exact RGB pixels straight from the original photo for a region and its
- * tucked 2px ink-edge halo — zero color drift, zero lost shading, zero missing bits!
- */
-function paintRegionFromPhoto(
-  buffer: Uint32Array,
-  wallMap: Uint8Array,
-  region: DiscoveredRegion,
-  photoPixels: Uint32Array
-) {
-  const px = region.pixels;
-  for (let i = 0; i < px.length; i++) {
-    const idx = px[i];
-    buffer[idx] = photoPixels[idx];
-  }
-
-  const minY = Math.max(2, region.minY - 2);
-  const maxY = Math.min(SEG_H - 3, region.maxY + 2);
-  const minX = Math.max(2, region.minX - 2);
-  const maxX = Math.min(SEG_W - 3, region.maxX + 2);
-  for (let i = 0; i < px.length; i++) {
-    const idx = px[i];
-    const y = (idx / SEG_W) | 0;
-    const x = idx - y * SEG_W;
-    if (y < minY || y > maxY || x < minX || x > maxX) continue;
-    const l = idx - 1;
-    const r = idx + 1;
-    const t = idx - SEG_W;
-    const b = idx + SEG_W;
-    if (wallMap[l] === 1) {
-      buffer[l] = photoPixels[l];
-      if (wallMap[l - 1] === 1) buffer[l - 1] = photoPixels[l - 1];
-    }
-    if (wallMap[r] === 1) {
-      buffer[r] = photoPixels[r];
-      if (wallMap[r + 1] === 1) buffer[r + 1] = photoPixels[r + 1];
-    }
-    if (wallMap[t] === 1) {
-      buffer[t] = photoPixels[t];
-      if (wallMap[t - SEG_W] === 1) buffer[t - SEG_W] = photoPixels[t - SEG_W];
-    }
-    if (wallMap[b] === 1) {
-      buffer[b] = photoPixels[b];
-      if (wallMap[b + SEG_W] === 1) buffer[b + SEG_W] = photoPixels[b + SEG_W];
-    }
-    if (wallMap[t - 1] === 1) buffer[t - 1] = photoPixels[t - 1];
-    if (wallMap[t + 1] === 1) buffer[t + 1] = photoPixels[t + 1];
-    if (wallMap[b - 1] === 1) buffer[b - 1] = photoPixels[b - 1];
-    if (wallMap[b + 1] === 1) buffer[b + 1] = photoPixels[b + 1];
-  }
-}
-
-/**
- * Draw crisp diagonal polka-dot stipple + dotted border contour over a region
- * so the user immediately spots every area matching the selected color.
- */
-function paintDottedHighlightRegion(
-  buffer: Uint32Array,
-  regionIdMap: Int32Array,
-  region: DiscoveredRegion,
-  washAbgr: number,
-  dotAbgr: number,
-  edgeAbgr: number,
-  hintActive: boolean
-) {
-  const px = region.pixels;
-  const rid = region.id;
-  const spacing = hintActive ? 9 : 10;
-  const halfSpacing = Math.floor(spacing / 2);
-  const dotRadiusSq = hintActive ? 3.8 : 2.9;
-
-  for (let i = 0; i < px.length; i++) {
-    const idx = px[i];
-    const y = (idx / SEG_W) | 0;
-    const x = idx - y * SEG_W;
-
-    // Check if pixel lies on the region's perimeter (for crisp dotted outline!)
-    const isEdge =
-      x === 0 ||
-      x === SEG_W - 1 ||
-      y === 0 ||
-      y === SEG_H - 1 ||
-      regionIdMap[idx - 1] !== rid ||
-      regionIdMap[idx + 1] !== rid ||
-      regionIdMap[idx - SEG_W] !== rid ||
-      regionIdMap[idx + SEG_W] !== rid;
-
-    if (isEdge) {
-      // Crisp dotted dashed outline around the exact shape
-      if (((x + y) & 7) < 4) {
-        buffer[idx] = edgeAbgr;
-      } else {
-        buffer[idx] = washAbgr;
-      }
-      continue;
-    }
-
-    // Staggered diagonal polka-dot grid inside the shape
-    const rowBand = Math.floor(y / spacing);
-    const gx = ((x + (rowBand & 1) * halfSpacing) % spacing) - halfSpacing;
-    const gy = (y % spacing) - halfSpacing;
-    if (gx * gx + gy * gy <= dotRadiusSq) {
-      buffer[idx] = dotAbgr;
-    } else {
-      buffer[idx] = washAbgr;
-    }
-  }
 }
 
 export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, IllustratedCanvasProps>(
@@ -308,10 +135,10 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
     const scrollContainerRef = useRef<HTMLDivElement | null>(null);
     const stageElRef = useRef<HTMLDivElement | null>(null);
     const paintCanvasRef = useRef<HTMLCanvasElement | null>(null);
-    const highlightCanvasRef = useRef<HTMLCanvasElement | null>(null);
     const inkCanvasRef = useRef<HTMLCanvasElement | null>(null);
     const segRef = useRef<SegmentedScene | null>(null);
     const previewImgRef = useRef<HTMLImageElement | null>(null);
+    const hdPhotoCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
     const onRegionsReadyRef = useRef(onRegionsReady);
     onRegionsReadyRef.current = onRegionsReady;
@@ -352,6 +179,7 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
     const [hasPreviewImg, setHasPreviewImg] = useState(false);
     const [regions, setRegions] = useState<DiscoveredRegion[]>([]);
     const [loadError, setLoadError] = useState<string | null>(null);
+    const [contourPathD, setContourPathD] = useState<string | null>(null);
     const [isPanning, setIsPanning] = useState(false);
     const [ripple, setRipple] = useState<TapRipple | null>(null);
 
@@ -477,8 +305,10 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
       setHasPreviewImg(false);
       setRegions([]);
       setLoadError(null);
+      setContourPathD(null);
       segRef.current = null;
       previewImgRef.current = null;
+      hdPhotoCanvasRef.current = null;
 
       const usePhotoAsSource = Boolean(usePhotoColors && scene.previewImage);
       const lineSrc = usePhotoAsSource
@@ -496,6 +326,9 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
         if (cancelled) return;
         segRef.current = seg;
         previewImgRef.current = prevImg;
+        // Build anti-ringing 2x Catmull-Rom HD photo once per scene load so zoomed painted photos look super crisp
+        hdPhotoCanvasRef.current =
+          prevImg && usePhotoColors ? buildCrispPhotoCanvas(prevImg, PAINT_W, PAINT_H) : null;
         setHasPreviewImg(Boolean(prevImg));
 
         const inkCanvas = inkCanvasRef.current;
@@ -503,9 +336,13 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
           const iCtx = inkCanvas.getContext('2d');
           if (iCtx) {
             iCtx.clearRect(0, 0, INK_W, INK_H);
-            iCtx.putImageData(seg.inkImageData, 0, 0);
+            // Only upload the 33MB raster 4K ink canvas when live SVG contourPathD is not active
+            if (!seg.contourPathD) {
+              iCtx.putImageData(seg.inkImageData, 0, 0);
+            }
           }
         }
+        setContourPathD(seg.contourPathD);
         setRegions(seg.regions);
         onRegionsReadyRef.current(seg.regions, seg.effectivePalette);
         setReady(true);
@@ -606,132 +443,196 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
       };
     }, [scene.id, scene.lineArtImage, scene.mapDesignImage, scene.previewImage, palette.id, usePhotoColors]);
 
-    // Repaint filled regions (100% bit-exact photo pixels when Original Photo Colors is active!)
+    // Render filled regions at crisp 2x HD (2752x1536) with exact vector Path2D boundaries
+    const drawPaintedRegions = useCallback(
+      (
+        ctx: CanvasRenderingContext2D,
+        targetW: number,
+        targetH: number,
+        seg: SegmentedScene
+      ) => {
+        const allPainted = seg.regions.length > 0 && completedSet.size >= seg.regions.length;
+        const hdSource = hdPhotoCanvasRef.current || previewImgRef.current;
+        const activePalette = seg.effectivePalette;
+        const path2Ds = getRegionPath2Ds(seg);
+        const sx = targetW / SEG_W;
+        const sy = targetH / SEG_H;
+
+        ctx.clearRect(0, 0, targetW, targetH);
+
+        if ((sampleFilled || (allPainted && usePhotoColors)) && hdSource) {
+          // Crisp full-resolution sharpened photo with zero missing bits and zero blur
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(hdSource, 0, 0, targetW, targetH);
+          return;
+        }
+
+        if (!allPainted && completedSet.size === 0) return;
+
+        if (usePhotoColors && hdSource) {
+          // Build a seamless opaque vector mask across all completed regions,
+          // then composite the crisp 2x HD photo through it via source-in.
+          ctx.save();
+          ctx.scale(sx, sy);
+          ctx.fillStyle = '#000000';
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 0.28;
+          ctx.lineJoin = 'round';
+          for (const region of seg.regions) {
+            if (!allPainted && !completedSet.has(region.id)) continue;
+            const p = path2Ds[region.id];
+            if (!p) continue;
+            ctx.fill(p, 'evenodd');
+            ctx.stroke(p);
+          }
+          ctx.restore();
+
+          ctx.globalCompositeOperation = 'source-in';
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(hdSource, 0, 0, targetW, targetH);
+          ctx.globalCompositeOperation = 'source-over';
+          return;
+        }
+
+        // Stylized Palette mode: infinite-sharp vector Path2D fills with matching hairline overlap
+        ctx.save();
+        ctx.scale(sx, sy);
+        ctx.lineWidth = 0.34;
+        ctx.lineJoin = 'round';
+        for (const region of seg.regions) {
+          if (!allPainted && !completedSet.has(region.id)) continue;
+          const p = path2Ds[region.id];
+          if (!p) continue;
+          const sw = getSwatchForLetter(activePalette, region.letter);
+          const color =
+            region.isDuoSecondary && sw.secondaryHex ? sw.secondaryHex : sw.hex;
+          ctx.fillStyle = color;
+          ctx.strokeStyle = color;
+          ctx.fill(p, 'evenodd');
+          ctx.stroke(p);
+        }
+        ctx.restore();
+      },
+      [completedSet, sampleFilled, usePhotoColors]
+    );
+
     const redrawPaintLayer = useCallback(() => {
       const seg = segRef.current;
       const paintCanvas = paintCanvasRef.current;
       if (!seg || !paintCanvas) return;
       const ctx = paintCanvas.getContext('2d');
       if (!ctx) return;
+      drawPaintedRegions(ctx, PAINT_W, PAINT_H, seg);
+    }, [drawPaintedRegions]);
 
-      const allPainted = seg.regions.length > 0 && completedSet.size >= seg.regions.length;
-      if ((sampleFilled || (allPainted && usePhotoColors)) && previewImgRef.current) {
-        // Pure spotless original photo with zero missing bits and zero color drift!
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.clearRect(0, 0, SEG_W, SEG_H);
-        ctx.drawImage(previewImgRef.current, 0, 0, SEG_W, SEG_H);
-        return;
-      }
-
-      const imgData = ctx.createImageData(SEG_W, SEG_H);
-      const buf = new Uint32Array(imgData.data.buffer);
-      const activePalette = seg.effectivePalette;
-      const useExactPhotoBits = Boolean(usePhotoColors && seg.photoPixels);
-
-      if (allPainted) {
-        if (useExactPhotoBits && seg.photoPixels) {
-          buf.set(seg.photoPixels);
-        } else {
-          // Stylized palette mode: every single pixel (921,600 / 921,600) is painted seamlessly
-          const colorByRegionId = new Uint32Array(seg.regions.length);
-          for (let i = 0; i < seg.regions.length; i++) {
-            colorByRegionId[i] = hexToAbgr(
-              getSwatchForLetter(activePalette, seg.regions[i].letter).hex
-            );
-          }
-          const ownerMap = seg.fullOwnerMap;
-          for (let i = 0; i < buf.length; i++) {
-            const owner = ownerMap[i];
-            if (owner >= 0 && owner < colorByRegionId.length) {
-              buf[i] = colorByRegionId[owner];
-            }
-          }
-        }
-      } else {
-        for (const region of seg.regions) {
-          if (!completedSet.has(region.id)) continue;
-          if (useExactPhotoBits && seg.photoPixels) {
-            paintRegionFromPhoto(buf, seg.wallMap, region, seg.photoPixels);
-          } else {
-            const abgr = hexToAbgr(getSwatchForLetter(activePalette, region.letter).hex);
-            paintRegionPixels(buf, seg.wallMap, region, abgr, true);
-          }
-        }
-      }
-
-      ctx.putImageData(imgData, 0, 0);
-    }, [completedSet, sampleFilled, palette, usePhotoColors]);
-
-    // Redraw crisp dotted polka-dot highlight over every uncolored area matching selected color
-    const redrawHighlightLayer = useCallback(() => {
+    // Infinite-resolution vector SVG highlight overlay for the active color swatch
+    const activeHighlight = useMemo(() => {
       const seg = segRef.current;
-      const hCanvas = highlightCanvasRef.current;
-      if (!seg || !hCanvas) return;
-      const ctx = hCanvas.getContext('2d');
-      if (!ctx) return;
-
-      ctx.clearRect(0, 0, SEG_W, SEG_H);
       if (
+        !ready ||
+        !seg ||
         sampleFilled ||
         showColorGuide ||
         activeTool === 'eraser' ||
         !activeLetter ||
         completedSet.size >= seg.regions.length
       ) {
-        return;
+        return null;
       }
 
-      const swatchHex = getSwatchForLetter(seg.effectivePalette, activeLetter).hex;
-      const [sr, sg, sb] = hexToRgbTuple(swatchHex);
-      const lum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
-
-      // Ensure dots stay crisp & unmistakable even for very pale/white swatches
-      const dr = hintActive ? Math.round(sr * 0.45 + 195 * 0.55) : lum > 175 ? 92 : Math.round(sr * 0.55 + 48 * 0.45);
-      const dg = hintActive ? Math.round(sg * 0.45 + 115 * 0.55) : lum > 175 ? 84 : Math.round(sg * 0.55 + 42 * 0.45);
-      const db = hintActive ? Math.round(sb * 0.45 + 22 * 0.55) : lum > 175 ? 76 : Math.round(sb * 0.55 + 36 * 0.45);
-
-      const washAbgr = hintActive
-        ? makeAbgr(255, 224, 130, 82)
-        : lum > 195
-          ? makeAbgr(110, 102, 92, 34)
-          : makeAbgr(sr, sg, sb, 34);
-      const dotAbgr = hintActive ? makeAbgr(194, 77, 44, 195) : makeAbgr(dr, dg, db, 155);
-      const edgeAbgr = hintActive ? makeAbgr(161, 53, 22, 235) : makeAbgr(dr, dg, db, 215);
-
-      const imgData = ctx.createImageData(SEG_W, SEG_H);
-      const buf = new Uint32Array(imgData.data.buffer);
-      let drewAny = false;
-
+      const primaryPaths: string[] = [];
+      const secondaryPaths: string[] = [];
       for (const region of seg.regions) {
         if (completedSet.has(region.id)) continue;
         if (region.letter !== activeLetter) continue;
-        drewAny = true;
-        paintDottedHighlightRegion(
-          buf,
-          seg.regionIdMap,
-          region,
-          washAbgr,
-          dotAbgr,
-          edgeAbgr,
-          hintActive
-        );
+        const d = seg.regionPathDs[region.id];
+        if (!d) continue;
+        if (region.isDuoSecondary) {
+          secondaryPaths.push(d);
+        } else {
+          primaryPaths.push(d);
+        }
       }
+      if (primaryPaths.length === 0 && secondaryPaths.length === 0) return null;
 
-      if (drewAny) {
-        ctx.putImageData(imgData, 0, 0);
-      }
-    }, [completedSet, sampleFilled, showColorGuide, activeTool, activeLetter, palette, hintActive]);
+      const activeSwatch = getSwatchForLetter(seg.effectivePalette, activeLetter);
+      const buildStyle = (swatchHex: string, isSecondary: boolean) => {
+        const [sr, sg, sb] = hexToRgbTuple(swatchHex);
+        const lum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
+        const dr = hintActive
+          ? isSecondary
+            ? Math.round(sr * 0.35 + 24 * 0.65)
+            : Math.round(sr * 0.45 + 195 * 0.55)
+          : lum > 175
+            ? isSecondary
+              ? 36
+              : 92
+            : Math.round(sr * 0.55 + (isSecondary ? 22 : 48) * 0.45);
+        const dg = hintActive
+          ? isSecondary
+            ? Math.round(sg * 0.35 + 130 * 0.65)
+            : Math.round(sg * 0.45 + 115 * 0.55)
+          : lum > 175
+            ? isSecondary
+              ? 110
+              : 84
+            : Math.round(sg * 0.55 + (isSecondary ? 95 : 42) * 0.45);
+        const db = hintActive
+          ? isSecondary
+            ? Math.round(sb * 0.35 + 104 * 0.65)
+            : Math.round(sb * 0.45 + 22 * 0.55)
+          : lum > 175
+            ? isSecondary
+              ? 88
+              : 76
+            : Math.round(sb * 0.55 + (isSecondary ? 76 : 36) * 0.45);
+
+        const wash = hintActive
+          ? isSecondary
+            ? 'rgba(110, 214, 184, 0.31)'
+            : 'rgba(255, 224, 130, 0.32)'
+          : lum > 195
+            ? isSecondary
+              ? 'rgba(42, 127, 98, 0.14)'
+              : 'rgba(110, 102, 92, 0.13)'
+            : `rgba(${sr}, ${sg}, ${sb}, 0.14)`;
+        const dot = hintActive
+          ? isSecondary
+            ? 'rgba(24, 118, 92, 0.78)'
+            : 'rgba(194, 77, 44, 0.76)'
+          : `rgba(${dr}, ${dg}, ${db}, 0.62)`;
+        const edge = hintActive
+          ? isSecondary
+            ? 'rgba(18, 104, 80, 0.94)'
+            : 'rgba(161, 53, 22, 0.92)'
+          : `rgba(${dr}, ${dg}, ${db}, 0.86)`;
+
+        return { wash, dot, edge };
+      };
+
+      const spacingP = Math.max(2.6, (hintActive ? 9.5 : 11) / Math.pow(zoom, 0.42));
+      const spacingS = Math.max(2.8, (hintActive ? 10.5 : 12) / Math.pow(zoom, 0.42));
+
+      return {
+        primaryD: primaryPaths.join(''),
+        secondaryD: secondaryPaths.join(''),
+        primaryStyle: buildStyle(activeSwatch.hex, false),
+        secondaryStyle: activeSwatch.secondaryHex
+          ? buildStyle(activeSwatch.secondaryHex, true)
+          : null,
+        spacingP,
+        spacingS,
+        dotRP: spacingP * (hintActive ? 0.19 : 0.16),
+        diamS: spacingS * (hintActive ? 0.22 : 0.18),
+      };
+    }, [ready, sampleFilled, showColorGuide, activeTool, activeLetter, completedSet, zoom, hintActive]);
 
     useEffect(() => {
       if (!ready) return;
       redrawPaintLayer();
     }, [ready, redrawPaintLayer]);
-
-    useEffect(() => {
-      if (!ready) return;
-      redrawHighlightLayer();
-    }, [ready, redrawHighlightLayer]);
 
     useImperativeHandle(ref, () => ({
       exportPng(title: string, tier: '4k' | '8k' = '4k') {
@@ -749,15 +650,42 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
           ctx.imageSmoothingQuality = 'high';
           ctx.fillStyle = PARCHMENT_BG;
           ctx.fillRect(0, 0, w, h);
+
+          const seg = segRef.current;
           const allDone =
-            (segRef.current && segRef.current.regions.length > 0 && completedSet.size >= segRef.current.regions.length) ||
+            (seg && seg.regions.length > 0 && completedSet.size >= seg.regions.length) ||
             sampleFilled;
-          if (allDone && usePhotoColors && previewImgRef.current) {
-            ctx.drawImage(previewImgRef.current, 0, 0, w, h);
-          } else {
-            if (paintCanvasRef.current) ctx.drawImage(paintCanvasRef.current, 0, 0, w, h);
-            if (inkCanvasRef.current) ctx.drawImage(inkCanvasRef.current, 0, 0, w, h);
+          const hdSource = hdPhotoCanvasRef.current || previewImgRef.current;
+
+          if (allDone && usePhotoColors && hdSource) {
+            ctx.drawImage(hdSource, 0, 0, w, h);
+          } else if (seg) {
+            // Render exact vector fills + crisp HD photo directly at 4K/8K output resolution
+            const paintLayer = document.createElement('canvas');
+            paintLayer.width = w;
+            paintLayer.height = h;
+            const pCtx = paintLayer.getContext('2d');
+            if (pCtx) {
+              drawPaintedRegions(pCtx, w, h, seg);
+              ctx.drawImage(paintLayer, 0, 0, w, h);
+            } else if (paintCanvasRef.current) {
+              ctx.drawImage(paintCanvasRef.current, 0, 0, w, h);
+            }
+
+            if (seg.contourPathD) {
+              ctx.save();
+              ctx.scale(w / SEG_W, h / SEG_H);
+              ctx.strokeStyle = '#1B1713';
+              ctx.lineWidth = 1.05;
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.stroke(new Path2D(seg.contourPathD));
+              ctx.restore();
+            } else if (inkCanvasRef.current) {
+              ctx.drawImage(inkCanvasRef.current, 0, 0, w, h);
+            }
           }
+
           out.toBlob((blob) => {
             if (!blob) return;
             const url = URL.createObjectURL(blob);
@@ -784,14 +712,27 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
         ctx.imageSmoothingQuality = 'high';
         ctx.fillStyle = PARCHMENT_BG;
         ctx.fillRect(0, 0, out.width, out.height);
+        const seg = segRef.current;
         const allDone =
-          (segRef.current && segRef.current.regions.length > 0 && completedSet.size >= segRef.current.regions.length) ||
+          (seg && seg.regions.length > 0 && completedSet.size >= seg.regions.length) ||
           sampleFilled;
-        if (allDone && usePhotoColors && previewImgRef.current) {
-          ctx.drawImage(previewImgRef.current, 0, 0, out.width, out.height);
+        const hdSource = hdPhotoCanvasRef.current || previewImgRef.current;
+        if (allDone && usePhotoColors && hdSource) {
+          ctx.drawImage(hdSource, 0, 0, out.width, out.height);
         } else {
           if (paintCanvasRef.current) ctx.drawImage(paintCanvasRef.current, 0, 0, out.width, out.height);
-          if (inkCanvasRef.current) ctx.drawImage(inkCanvasRef.current, 0, 0, out.width, out.height);
+          if (seg?.contourPathD) {
+            ctx.save();
+            ctx.scale(out.width / SEG_W, out.height / SEG_H);
+            ctx.strokeStyle = '#1B1713';
+            ctx.lineWidth = 1.05;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke(new Path2D(seg.contourPathD));
+            ctx.restore();
+          } else if (inkCanvasRef.current) {
+            ctx.drawImage(inkCanvasRef.current, 0, 0, out.width, out.height);
+          }
         }
         try {
           return out.toDataURL('image/jpeg', 0.85);
@@ -809,14 +750,27 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
         ctx.imageSmoothingQuality = 'high';
         ctx.fillStyle = PARCHMENT_BG;
         ctx.fillRect(0, 0, out.width, out.height);
+        const seg = segRef.current;
         const allDone =
-          (segRef.current && segRef.current.regions.length > 0 && completedSet.size >= segRef.current.regions.length) ||
+          (seg && seg.regions.length > 0 && completedSet.size >= seg.regions.length) ||
           sampleFilled;
-        if (allDone && usePhotoColors && previewImgRef.current) {
-          ctx.drawImage(previewImgRef.current, 0, 0, out.width, out.height);
+        const hdSource = hdPhotoCanvasRef.current || previewImgRef.current;
+        if (allDone && usePhotoColors && hdSource) {
+          ctx.drawImage(hdSource, 0, 0, out.width, out.height);
         } else {
           if (paintCanvasRef.current) ctx.drawImage(paintCanvasRef.current, 0, 0, out.width, out.height);
-          if (inkCanvasRef.current) ctx.drawImage(inkCanvasRef.current, 0, 0, out.width, out.height);
+          if (seg?.contourPathD) {
+            ctx.save();
+            ctx.scale(out.width / SEG_W, out.height / SEG_H);
+            ctx.strokeStyle = '#1B1713';
+            ctx.lineWidth = 1.05;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke(new Path2D(seg.contourPathD));
+            ctx.restore();
+          } else if (inkCanvasRef.current) {
+            ctx.drawImage(inkCanvasRef.current, 0, 0, out.width, out.height);
+          }
         }
         try {
           return out.toDataURL('image/png');
@@ -856,7 +810,7 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
       const y = Math.max(0, Math.min(SEG_H - 1, Math.floor(((clientY - rect.top) / rect.height) * SEG_H)));
 
       let id = seg.regionIdMap[y * SEG_W + x];
-      const tolerance = Math.max(1, Math.round(3.5 / Math.pow(zoomRef.current, 0.58)));
+      const tolerance = Math.max(1.5, Math.round(4.0 / Math.pow(zoomRef.current, 0.52)));
       if (id < 0) {
         outer: for (let r = 1; r <= tolerance; r++) {
           for (let dy = -r; dy <= r; dy++) {
@@ -1013,6 +967,7 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
         strokeW: number;
         ringR: number;
         ringStroke: number;
+        isSecondary: boolean;
       }[] = [];
 
       if (!ready || !guideOn || showColorGuide || sampleFilled) {
@@ -1027,6 +982,7 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
         if (completedSet.has(region.id)) continue;
 
         const isActive = activeLetter !== null && region.letter === activeLetter;
+        const isSecondary = Boolean(isActive && region.isDuoSecondary);
         if (region.innerRadius < (isActive ? minRadActive : minRadInactive)) continue;
 
         const label = letterToNumber(region.letter);
@@ -1043,6 +999,7 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
             strokeW: Math.max(0.55, fontSize * 0.34),
             ringR: Math.max(fontSize * 0.95, 5.8 / Math.pow(zoom, 0.42)),
             ringStroke: Math.max(0.45, 1.8 / Math.pow(zoom, 0.52)),
+            isSecondary,
           });
         } else {
           const fontSize = Math.max(2.2, fitSize * zoomScale * digitScale);
@@ -1078,11 +1035,11 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
             style={{ width: `${stageW}px`, height: `${stageH}px` }}
             className="relative m-auto shrink-0 rounded-none bg-[#FAF6EE] border border-outline-variant/60 select-none overflow-hidden"
           >
-            {/* Paint fill layer */}
+            {/* Crisp 2x HD (2752x1536) vector-clipped paint fill layer */}
             <canvas
               ref={paintCanvasRef}
-              width={SEG_W}
-              height={SEG_H}
+              width={PAINT_W}
+              height={PAINT_H}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
@@ -1090,23 +1047,121 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
               className={`absolute inset-0 w-full h-full block select-none touch-none ${cursorClass}`}
             />
 
-            {/* Dotted highlight overlay for the currently selected color */}
-            <canvas
-              ref={highlightCanvasRef}
-              width={SEG_W}
-              height={SEG_H}
-              className={`absolute inset-0 w-full h-full pointer-events-none block ${hintActive ? 'hint-dot-pulse' : ''}`}
-            />
+            {/* Infinite-resolution vector SVG dotted highlight overlay for the currently selected color */}
+            {activeHighlight && (
+              <svg
+                viewBox={`0 0 ${SEG_W} ${SEG_H}`}
+                preserveAspectRatio="xMidYMid meet"
+                aria-hidden="true"
+                shapeRendering="geometricPrecision"
+                className={`absolute inset-0 w-full h-full pointer-events-none block select-none ${
+                  hintActive ? 'hint-dot-pulse' : ''
+                }`}
+              >
+                <defs>
+                  {activeHighlight.primaryD && (
+                    <pattern
+                      id="cq-dot-primary"
+                      patternUnits="userSpaceOnUse"
+                      width={activeHighlight.spacingP}
+                      height={activeHighlight.spacingP}
+                    >
+                      <rect
+                        width={activeHighlight.spacingP}
+                        height={activeHighlight.spacingP}
+                        fill={activeHighlight.primaryStyle.wash}
+                      />
+                      <circle
+                        cx={activeHighlight.spacingP * 0.25}
+                        cy={activeHighlight.spacingP * 0.25}
+                        r={activeHighlight.dotRP}
+                        fill={activeHighlight.primaryStyle.dot}
+                      />
+                      <circle
+                        cx={activeHighlight.spacingP * 0.75}
+                        cy={activeHighlight.spacingP * 0.75}
+                        r={activeHighlight.dotRP}
+                        fill={activeHighlight.primaryStyle.dot}
+                      />
+                    </pattern>
+                  )}
+                  {activeHighlight.secondaryD && activeHighlight.secondaryStyle && (
+                    <pattern
+                      id="cq-dot-secondary"
+                      patternUnits="userSpaceOnUse"
+                      width={activeHighlight.spacingS}
+                      height={activeHighlight.spacingS}
+                    >
+                      <rect
+                        width={activeHighlight.spacingS}
+                        height={activeHighlight.spacingS}
+                        fill={activeHighlight.secondaryStyle.wash}
+                      />
+                      <polygon
+                        points={`${activeHighlight.spacingS * 0.5},${activeHighlight.spacingS * 0.5 - activeHighlight.diamS} ${activeHighlight.spacingS * 0.5 + activeHighlight.diamS},${activeHighlight.spacingS * 0.5} ${activeHighlight.spacingS * 0.5},${activeHighlight.spacingS * 0.5 + activeHighlight.diamS} ${activeHighlight.spacingS * 0.5 - activeHighlight.diamS},${activeHighlight.spacingS * 0.5}`}
+                        fill={activeHighlight.secondaryStyle.dot}
+                      />
+                    </pattern>
+                  )}
+                </defs>
+                {activeHighlight.primaryD && (
+                  <path
+                    d={activeHighlight.primaryD}
+                    fill="url(#cq-dot-primary)"
+                    fillRule="evenodd"
+                    stroke={activeHighlight.primaryStyle.edge}
+                    strokeWidth={hintActive ? 1.8 : 1.3}
+                    strokeDasharray="4 4"
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
+                {activeHighlight.secondaryD && activeHighlight.secondaryStyle && (
+                  <path
+                    d={activeHighlight.secondaryD}
+                    fill="url(#cq-dot-secondary)"
+                    fillRule="evenodd"
+                    stroke={activeHighlight.secondaryStyle.edge}
+                    strokeWidth={hintActive ? 1.8 : 1.3}
+                    strokeDasharray="3 5"
+                    strokeDashoffset="4"
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
+              </svg>
+            )}
 
-            {/* True 4K (3840x2160) transparent black-ink outlines (fades out cleanly at 100% photo completion) */}
+            {/* True 4K (3840x2160) transparent black-ink outlines (kept mounted for exports/snapshots; hidden when live vector SVG or pure photo is shown) */}
             <canvas
               ref={inkCanvasRef}
               width={INK_W}
               height={INK_H}
               className={`absolute inset-0 w-full h-full pointer-events-none block transition-opacity duration-300 ${
-                showPurePhoto ? 'opacity-0' : 'opacity-100'
+                showPurePhoto || contourPathD ? 'opacity-0' : 'opacity-100'
               }`}
             />
+
+            {/* Infinite-resolution vector SVG contour outlines (stays razor-sharp at 100%-1200% zoom) */}
+            {contourPathD && !showPurePhoto && (
+              <svg
+                viewBox={`0 0 ${SEG_W} ${SEG_H}`}
+                preserveAspectRatio="xMidYMid meet"
+                aria-hidden="true"
+                shapeRendering="geometricPrecision"
+                className="absolute inset-0 w-full h-full pointer-events-none block select-none transition-opacity duration-300"
+              >
+                <path
+                  d={contourPathD}
+                  fill="none"
+                  stroke="#1B1713"
+                  strokeWidth={1.15}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+            )}
 
             {/* Infinite-resolution vector SVG number labels */}
             {(inactiveLabels.length > 0 || activeLabels.length > 0) && (
@@ -1139,18 +1194,23 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
                   </text>
                 ))}
 
-                {activeLabels.map(({ region, label, fontSize, strokeW, ringR, ringStroke }) => (
-                  <g key={region.id}>
-                    {hintActive && (
-                      <circle
-                        cx={region.labelX}
-                        cy={region.labelY}
-                        r={ringR}
-                        fill="rgba(255, 244, 206, 0.94)"
-                        stroke="#C24D2C"
-                        strokeWidth={ringStroke}
-                      />
-                    )}
+                {activeLabels.map(
+                  ({ region, label, fontSize, strokeW, ringR, ringStroke, isSecondary }) => (
+                    <g key={region.id}>
+                      {hintActive && (
+                        <circle
+                          cx={region.labelX}
+                          cy={region.labelY}
+                          r={ringR}
+                          fill={
+                            isSecondary
+                              ? 'rgba(209, 250, 229, 0.94)'
+                              : 'rgba(255, 244, 206, 0.94)'
+                          }
+                          stroke={isSecondary ? '#2A7F62' : '#C24D2C'}
+                          strokeWidth={ringStroke}
+                        />
+                      )}
                     <text
                       x={region.labelX}
                       y={region.labelY}

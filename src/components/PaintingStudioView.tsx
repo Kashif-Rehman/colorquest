@@ -8,7 +8,13 @@ import {
   StudioPreferences,
 } from '../types';
 import { PALETTES, getSwatchForLetter, letterToNumber } from '../data/palettes';
-import { MAP_DESIGN_IDS, getAllScenes, getSceneById } from '../data/scenes';
+import {
+  ADVENTURE_CHAPTER_IDS,
+  MAP_DESIGN_IDS,
+  getAllScenes,
+  getSceneById,
+  sortScenesByDifficulty,
+} from '../data/scenes';
 import { DiscoveredRegion } from '../utils/segmentScene';
 import { playBrushChime, playCompletionFanfare, playMismatchTap } from '../utils/sound';
 import { CompletionAwardModal } from './CompletionAwardModal';
@@ -43,11 +49,6 @@ interface PaintingStudioViewProps {
   ) => void;
 }
 
-interface UndoEntry {
-  regionId: number;
-  mode: 'fill' | 'erase';
-}
-
 const DIFFICULTY_STYLES: Record<NonNullable<SceneDef['difficulty']>, string> = {
   Easy: 'bg-secondary-container text-on-secondary-container border-secondary/30',
   Medium: 'bg-surface-high text-ink border-outline-variant',
@@ -77,7 +78,6 @@ export function PaintingStudioView({
   const [hintActive, setHintActive] = useState<boolean>(false);
   const [zoom, setZoom] = useState<number>(1);
   const [coverZoom, setCoverZoom] = useState<number>(1);
-  const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const [quietNote, setQuietNote] = useState<string | null>(null);
   const [showCompleteBanner, setShowCompleteBanner] = useState<boolean>(false);
   const [awardArtworkUrl, setAwardArtworkUrl] = useState<string | null>(null);
@@ -93,12 +93,21 @@ export function PaintingStudioView({
   const noteTimerRef = useRef<number | null>(null);
   const awardTimerRef = useRef<number | null>(null);
 
+  const advIdx = ADVENTURE_CHAPTER_IDS.indexOf(scene.id);
   const stageIdx = MAP_DESIGN_IDS.indexOf(scene.id);
   const nextStageScene = (() => {
+    if (scene.category === 'daily') {
+      return null;
+    }
+    if (advIdx >= 0 && advIdx < ADVENTURE_CHAPTER_IDS.length - 1) {
+      return getSceneById(ADVENTURE_CHAPTER_IDS[advIdx + 1]);
+    }
     if (stageIdx >= 0 && stageIdx < MAP_DESIGN_IDS.length - 1) {
       return getSceneById(MAP_DESIGN_IDS[stageIdx + 1]);
     }
-    const sameCat = getAllScenes().filter((s) => s.category === scene.category);
+    const sameCat = sortScenesByDifficulty(
+      getAllScenes().filter((s) => s.category === scene.category)
+    );
     const catIdx = sameCat.findIndex((s) => s.id === scene.id);
     if (catIdx >= 0 && catIdx < sameCat.length - 1) {
       return sameCat[catIdx + 1];
@@ -160,7 +169,6 @@ export function PaintingStudioView({
     setShowExportMenu(false);
     setHintActive(false);
     setZoom(1);
-    setUndoStack([]);
     setQuietNote(null);
     setShowCompleteBanner(false);
     setAwardArtworkUrl(null);
@@ -237,7 +245,7 @@ export function PaintingStudioView({
     el.scrollTo({ left: next, behavior: 'smooth' });
   };
 
-  // Keyboard shortcuts inside the studio (+ / - / 0 / U / H / R / E / F / Esc)
+  // Keyboard shortcuts inside the studio (+ / - / 0 / H / R / E / F / D / Esc)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -253,9 +261,6 @@ export function PaintingStudioView({
       } else if (e.key === '0') {
         e.preventDefault();
         canvasHandleRef.current?.resetZoom();
-      } else if (key === 'u') {
-        e.preventDefault();
-        handleUndo();
       } else if (key === 'h') {
         e.preventDefault();
         if (!activeLetter) {
@@ -326,7 +331,7 @@ export function PaintingStudioView({
         : validCompletedIds.filter((id) => id !== region.id);
 
     const nextDone = totalCount > 0 && nextIds.length >= totalCount;
-    setUndoStack((prev) => [...prev.slice(-120), { regionId: region.id, mode }]);
+    const nextDoneSet = new Set(nextIds);
 
     onUpdateProgress(
       scene.id,
@@ -340,9 +345,8 @@ export function PaintingStudioView({
     );
 
     if (mode === 'fill') {
-      // Do NOT auto-jump to another letter — clear selection calmly so the player picks next!
       const leftForThisLetter = regions.filter(
-        (r) => r.letter === region.letter && !nextIds.includes(r.id)
+        (r) => r.letter === region.letter && !nextDoneSet.has(r.id)
       ).length;
 
       if (leftForThisLetter === 0 && !nextDone) {
@@ -374,7 +378,6 @@ export function PaintingStudioView({
       }
     } else {
       setShowCompleteBanner(false);
-      // If the player erased back a region whose swatch had vanished, leave selection untouched
     }
   };
 
@@ -387,27 +390,7 @@ export function PaintingStudioView({
     if (preferences.gentleBrushSound) playMismatchTap();
   };
 
-  const handleUndo = () => {
-    const last = undoStack[undoStack.length - 1];
-    if (!last) return;
-    const nextIds =
-      last.mode === 'fill'
-        ? validCompletedIds.filter((id) => id !== last.regionId)
-        : completedSet.has(last.regionId)
-          ? validCompletedIds
-          : [...validCompletedIds, last.regionId];
-    setUndoStack((prev) => prev.slice(0, -1));
-    setShowCompleteBanner(false);
-    onUpdateProgress(scene.id, {
-      completedRegionIds: nextIds,
-      totalRegions: totalCount,
-      fills: buildFillsSummary(nextIds, regions),
-      sampleFilled: false,
-    });
-  };
-
   const handleClear = () => {
-    setUndoStack([]);
     setShowCompleteBanner(false);
     setShowColorGuide(false);
     setHintActive(false);
@@ -643,17 +626,6 @@ export function PaintingStudioView({
             <Icon name="lightbulb" className="text-[18px]" />
           </button>
 
-          <button
-            type="button"
-            onClick={handleUndo}
-            disabled={undoStack.length === 0}
-            title="Undo"
-            aria-label="Undo"
-            className="hidden sm:flex w-9 h-9 rounded-full items-center justify-center bg-surface-lowest text-ink border border-outline-variant hover:bg-surface disabled:opacity-35 transition-colors"
-          >
-            <Icon name="undo" className="text-[18px]" />
-          </button>
-
           {colorGuideUrl && (
             <button
               type="button"
@@ -854,7 +826,7 @@ export function PaintingStudioView({
         )}
       </main>
 
-      {/* Thumb-friendly Mobile Action Bar (Hint, Undo, Guide, Colors, Reset, 4K) — easily reachable! */}
+      {/* Thumb-friendly Mobile Action Bar (Hint, Guide, Colors, 4K, Reset) — easily reachable! */}
       <div className="sm:hidden shrink-0 px-2 pt-1.5 pb-0.5 flex items-center justify-center gap-1.5 bg-bg">
         <button
           type="button"
@@ -875,16 +847,6 @@ export function PaintingStudioView({
         >
           <Icon name="lightbulb" className="text-[18px]" />
           <span>Hint</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleUndo}
-          disabled={undoStack.length === 0}
-          aria-label="Undo"
-          className="h-10 w-10 shrink-0 rounded-full flex items-center justify-center bg-surface-lowest text-ink border border-outline-variant disabled:opacity-35 active:scale-95 transition-all"
-        >
-          <Icon name="undo" className="text-[19px]" />
         </button>
 
         {colorGuideUrl && (
@@ -1066,7 +1028,13 @@ export function PaintingStudioView({
                   onClick={() => onSelectScene(nextStageScene.id)}
                   className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-primary text-on-primary text-[12px] font-semibold hover:bg-primary-container"
                 >
-                  <span>{nextStageScene.stage ? `Stage ${nextStageScene.stage}` : 'Next'}</span>
+                  <span>
+                    {nextStageScene.chapterNumber
+                      ? `Ch. ${nextStageScene.chapterNumber}`
+                      : MAP_DESIGN_IDS.includes(nextStageScene.id)
+                      ? `Stage ${MAP_DESIGN_IDS.indexOf(nextStageScene.id) + 1}`
+                      : 'Next'}
+                  </span>
                   <Icon name="arrow_forward" className="text-[15px]" />
                 </button>
               )}
@@ -1124,6 +1092,7 @@ export function PaintingStudioView({
               >
                 {visibleSwatches.map((swatch) => {
                   const isSelected = swatch.letter === activeLetter;
+                  const isDuoSwatch = Boolean(swatch.secondaryHex);
                   const left = remainingByLetter[swatch.letter] ?? 0;
                   const numLabel = letterToNumber(swatch.letter);
                   return (
@@ -1133,17 +1102,23 @@ export function PaintingStudioView({
                       type="button"
                       role="radio"
                       aria-checked={isSelected}
-                      aria-label={`${numLabel} - ${swatch.name} (${left} remaining)`}
-                      title={`${numLabel} · ${swatch.name} (${left} left)`}
+                      aria-label={`${numLabel} - ${swatch.name}${isDuoSwatch ? ' (Duo color)' : ''} (${left} remaining)`}
+                      title={`${numLabel} · ${swatch.name}${isDuoSwatch ? ' (2-color duo)' : ''} (${left} left)`}
                       onClick={() => {
                         setActiveLetter(swatch.letter);
                         setHintActive(false);
                         if (activeTool === 'eraser') setActiveTool('bucket');
                       }}
-                      style={{
-                        backgroundColor: swatch.hex,
-                        color: swatch.darkText ? '#1C1C17' : '#FFFFFF',
-                      }}
+                      style={
+                        isDuoSwatch
+                          ? {
+                              backgroundImage: `linear-gradient(135deg, ${swatch.hex} 0%, ${swatch.hex} 48%, ${swatch.secondaryHex} 52%, ${swatch.secondaryHex} 100%)`,
+                            }
+                          : {
+                              backgroundColor: swatch.hex,
+                              color: swatch.darkText ? '#1C1C17' : '#FFFFFF',
+                            }
+                      }
                       className={`shrink-0 relative w-9 h-9 md:w-10 md:h-10 rounded-full border-2 font-headline font-semibold flex items-center justify-center transition-all duration-150 ${
                         numLabel.length >= 3
                           ? 'text-[10.5px] md:text-[11px]'
@@ -1154,7 +1129,13 @@ export function PaintingStudioView({
                           : 'border-outline-variant hover:scale-105'
                       }`}
                     >
-                      {numLabel}
+                      {isDuoSwatch ? (
+                        <span className="px-1 py-0.5 rounded-full bg-[#1C1915]/75 text-white text-[10px] font-bold leading-none tabular-nums shadow-xs">
+                          {numLabel}
+                        </span>
+                      ) : (
+                        numLabel
+                      )}
                       <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-surface-lowest text-ink border border-outline-variant font-mono text-[10px] font-bold flex items-center justify-center tabular-nums">
                         {left}
                       </span>

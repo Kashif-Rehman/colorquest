@@ -1,7 +1,10 @@
-import { SavedSceneState, SceneCategory, SceneDef, SceneId } from '../types';
+import { SavedSceneState, SceneCategory, SceneDef, SceneDifficulty, SceneId } from '../types';
+import { DAILY_ESTIMATED_REGIONS, DAILY_SCENES } from './dailyScenes';
+import { EASY_ESTIMATED_REGIONS, EASY_SCENES } from './easyScenes';
 
 export const SCENE_CATEGORIES: { id: 'all' | SceneCategory; label: string }[] = [
   { id: 'all', label: 'All Scenes' },
+  { id: 'adventure', label: 'Story Adventure' },
   { id: 'map', label: 'Maps & Atlases' },
   { id: 'nature', label: 'Nature' },
   { id: 'food', label: 'Food & Culinary' },
@@ -126,6 +129,13 @@ export const GENERATED_IMAGES = {
   neonDinerPreview: '/src/assets/images/neon_diner_preview_1798384291318.jpg',
   archCrystalPreview: '/src/assets/images/arch_crystal_preview_1798384291550.jpg',
   archRotundaLineart: '/src/assets/images/arch_crystal_lineart_1798384291208.jpg',
+  // The Prism Compass Chronicle — 6 new Story Adventure chapters
+  advCh1Harbor: '/src/assets/images/adv_ch1_harbor_1798473744450.jpg',
+  advCh2Oasis: '/src/assets/images/adv_ch2_oasis_1798473744064.jpg',
+  advCh3Bamboo: '/src/assets/images/adv_ch3_bamboo_1798473743764.jpg',
+  advCh4Observatory: '/src/assets/images/adv_ch4_observatory_1798473745555.jpg',
+  advCh5Cathedral: '/src/assets/images/adv_ch5_cathedral_1798473745565.jpg',
+  advCh6Aurora: '/src/assets/images/adv_ch6_aurora_1798473745328.jpg',
 };
 
 export const SCENES: SceneDef[] = [
@@ -1328,9 +1338,143 @@ export const SCENES: SceneDef[] = [
     regions: [],
     decorations: [],
   },
+  // Story Adventure — The Prism Compass Chronicle (Chapters 1 to 6)
+  {
+    id: 'adv-ch1-harbor',
+    title: 'Whispering Lantern Harbor',
+    shortTitle: 'Ch. 1 Harbor',
+    subtitle: 'Chapter 1 · Restore warm dawn light to the harbor lanterns and sailing quay',
+    category: 'adventure',
+    categoryLabel: 'Story Adventure',
+    chapterNumber: 1,
+    stage: 1,
+    difficulty: 'Easy',
+    letterRange: '1–60',
+    viewBox: '0 0 960 540',
+    previewImage: GENERATED_IMAGES.advCh1Harbor,
+    lineArtImage: GENERATED_IMAGES.advCh1Harbor,
+    extractInkFromPreview: true,
+    preferredPalette: 'coral-lagoon',
+    description: 'Dawn fishing boats, cobblestone lantern quay, terracotta cottages, and a stone lighthouse.',
+    regions: [],
+    decorations: [],
+  },
+  {
+    id: 'adv-ch2-oasis',
+    title: 'Sunlit Caravan Oasis',
+    shortTitle: 'Ch. 2 Oasis',
+    subtitle: 'Chapter 2 · Awaken aquamarine oasis pools, silk canopies, and sandstone arches',
+    category: 'adventure',
+    categoryLabel: 'Story Adventure',
+    chapterNumber: 2,
+    stage: 2,
+    difficulty: 'Medium',
+    letterRange: '1–60',
+    viewBox: '0 0 960 540',
+    previewImage: GENERATED_IMAGES.advCh2Oasis,
+    lineArtImage: GENERATED_IMAGES.advCh2Oasis,
+    extractInkFromPreview: true,
+    preferredPalette: 'terracotta-teal',
+    description: 'Saffron market tents, camel caravans, mirrored desert pools, and golden dunes.',
+    regions: [],
+    decorations: [],
+  },
+  {
+    id: 'adv-ch3-bamboo',
+    title: 'Jade Bamboo Mist Valley',
+    shortTitle: 'Ch. 3 Valley',
+    subtitle: 'Chapter 3 · Paint the arched vermilion bridge, koi terraces, and mountain waterfall',
+    category: 'adventure',
+    categoryLabel: 'Story Adventure',
+    chapterNumber: 3,
+    stage: 3,
+    difficulty: 'Medium',
+    letterRange: '1–60',
+    viewBox: '0 0 960 540',
+    previewImage: GENERATED_IMAGES.advCh3Bamboo,
+    lineArtImage: GENERATED_IMAGES.advCh3Bamboo,
+    extractInkFromPreview: true,
+    preferredPalette: 'botanical-meadow',
+    description: 'Emerald bamboo groves, stepped jade ponds, stone lanterns, and misty pagoda peaks.',
+    regions: [],
+    decorations: [],
+  },
+  {
+    id: 'adv-ch4-observatory',
+    title: 'Clockwork Sky Observatory',
+    shortTitle: 'Ch. 4 Observatory',
+    subtitle: 'Chapter 4 · Gild the giant brass astrolabe and sapphire domes above the clouds',
+    category: 'adventure',
+    categoryLabel: 'Story Adventure',
+    chapterNumber: 4,
+    stage: 4,
+    difficulty: 'Challenging',
+    letterRange: '1–60',
+    viewBox: '0 0 960 540',
+    previewImage: GENERATED_IMAGES.advCh4Observatory,
+    lineArtImage: GENERATED_IMAGES.advCh4Observatory,
+    extractInkFromPreview: true,
+    preferredPalette: 'festive-lantern',
+    description: 'Floating sky citadel, airships, sunset cloud sea, and luminous glasshouse arches.',
+    regions: [],
+    decorations: [],
+  },
+  {
+    id: 'adv-ch5-cathedral',
+    title: 'Sunken Coral Cathedral',
+    shortTitle: 'Ch. 5 Cathedral',
+    subtitle: 'Chapter 5 · Illuminate gothic sea-glass windows and coral arches beneath the tide',
+    category: 'adventure',
+    categoryLabel: 'Story Adventure',
+    chapterNumber: 5,
+    stage: 5,
+    difficulty: 'Hard',
+    letterRange: '1–60',
+    viewBox: '0 0 960 540',
+    previewImage: GENERATED_IMAGES.advCh5Cathedral,
+    lineArtImage: GENERATED_IMAGES.advCh5Cathedral,
+    extractInkFromPreview: true,
+    preferredPalette: 'coral-lagoon',
+    description: 'Soaring underwater marble nave, glowing rose window, manta ray, and coral pews.',
+    regions: [],
+    decorations: [],
+  },
+  {
+    id: 'adv-ch6-aurora',
+    title: 'Sovereign Aurora Citadel',
+    shortTitle: 'Ch. 6 Citadel',
+    subtitle: 'Chapter 6 · Crown the crystalline palace beneath shimmering aurora ribbons',
+    category: 'adventure',
+    categoryLabel: 'Story Adventure',
+    chapterNumber: 6,
+    stage: 6,
+    difficulty: 'Master',
+    letterRange: '1–60',
+    viewBox: '0 0 960 540',
+    previewImage: GENERATED_IMAGES.advCh6Aurora,
+    lineArtImage: GENERATED_IMAGES.advCh6Aurora,
+    extractInkFromPreview: true,
+    preferredPalette: 'midnight-aurora',
+    description: 'Gilded glacial spires, mirrored lake, lantern bridge, and emerald-violet northern lights.',
+    regions: [],
+    decorations: [],
+  },
+  ...EASY_SCENES,
+];
+
+export const ADVENTURE_CHAPTER_IDS: SceneId[] = [
+  'adv-ch1-harbor',
+  'adv-ch2-oasis',
+  'adv-ch3-bamboo',
+  'adv-ch4-observatory',
+  'adv-ch5-cathedral',
+  'adv-ch6-aurora',
 ];
 
 export const MAP_DESIGN_IDS: SceneId[] = [
+  'map-easy-cove',
+  'map-easy-village',
+  'map-easy-island',
   'worldmap',
   'coastal',
   'archipelago',
@@ -1355,15 +1499,20 @@ export function getAllScenes(): SceneDef[] {
   return [...extras, ...SCENES];
 }
 
+export function getAllPlayableScenes(): SceneDef[] {
+  return [...getAllScenes(), ...DAILY_SCENES];
+}
+
 export function getSceneById(id: SceneId): SceneDef {
   return (
     dynamicCloudScenes.find((s) => s.id === id) ??
+    DAILY_SCENES.find((s) => s.id === id) ??
     SCENES.find((s) => s.id === id) ??
     SCENES[0]
   );
 }
 
-export const SCENE_ESTIMATED_REGIONS: Record<string, number> = {
+const BASE_ESTIMATED_REGIONS: Record<string, number> = {
   worldmap: 180,
   coastal: 280,
   archipelago: 360,
@@ -1418,7 +1567,117 @@ export const SCENE_ESTIMATED_REGIONS: Record<string, number> = {
   'neon-diner': 620,
   'arch-crystal': 620,
   'arch-rotunda': 620,
+  'adv-ch1-harbor': 280,
+  'adv-ch2-oasis': 360,
+  'adv-ch3-bamboo': 410,
+  'adv-ch4-observatory': 480,
+  'adv-ch5-cathedral': 560,
+  'adv-ch6-aurora': 640,
 };
+
+/** 80% of baseline hardness matching the updated gentler segmentation engine */
+export const SCENE_ESTIMATED_REGIONS: Record<string, number> = {
+  ...DAILY_ESTIMATED_REGIONS,
+  ...EASY_ESTIMATED_REGIONS,
+  ...Object.fromEntries(
+    Object.entries(BASE_ESTIMATED_REGIONS).map(([id, base]) => [id, Math.round(base * 0.8)])
+  ),
+};
+
+export const DIFFICULTY_RANK: Record<SceneDifficulty, number> = {
+  Easy: 1,
+  Medium: 2,
+  Challenging: 3,
+  Hard: 4,
+  Master: 5,
+};
+
+/** Resolve an explicit or complexity-derived difficulty tier for every scene. */
+export function getSceneDifficulty(scene: SceneDef): SceneDifficulty {
+  if (scene.difficulty) return scene.difficulty;
+  const est = SCENE_ESTIMATED_REGIONS[scene.id] ?? 336;
+  if (est <= 256) return 'Easy';
+  if (est <= 328) return 'Medium';
+  if (est <= 368) return 'Challenging';
+  if (est <= 408) return 'Hard';
+  return 'Master';
+}
+
+/** Sort any list of scenes cleanly from easiest to hardest (with stable stage/complexity tie-breaking). */
+export function sortScenesByDifficulty(scenes: SceneDef[]): SceneDef[] {
+  return [...scenes].sort((a, b) => {
+    // Keep explicit Adventure chapters strictly in story order 1 → 6
+    if (a.category === 'adventure' && b.category === 'adventure') {
+      return (a.chapterNumber ?? 99) - (b.chapterNumber ?? 99);
+    }
+    const diffA = DIFFICULTY_RANK[getSceneDifficulty(a)];
+    const diffB = DIFFICULTY_RANK[getSceneDifficulty(b)];
+    if (diffA !== diffB) return diffA - diffB;
+    const easyPackA = a.id.includes('-easy-') ? 0 : 1;
+    const easyPackB = b.id.includes('-easy-') ? 0 : 1;
+    if (easyPackA !== easyPackB) return easyPackA - easyPackB;
+    const stageA = a.stage ?? 999;
+    const stageB = b.stage ?? 999;
+    if (stageA !== stageB) return stageA - stageB;
+    const estA = SCENE_ESTIMATED_REGIONS[a.id] ?? 420;
+    const estB = SCENE_ESTIMATED_REGIONS[b.id] ?? 420;
+    if (estA !== estB) return estA - estB;
+    return a.title.localeCompare(b.title);
+  });
+}
+
+export interface CategoryUnlockInfo {
+  unlocked: boolean;
+  isComplete: boolean;
+  lockedBy: SceneDef | null;
+  orderInCategory: number;
+  totalInCategory: number;
+}
+
+/**
+ * Inside every category, arrange maps from easiest to hardest and unlock each map
+ * strictly after the previous easier map in that same category is completed.
+ */
+export function computeCategoryUnlockMap(
+  allScenes: SceneDef[],
+  savedScenes: Record<SceneId, SavedSceneState>
+): Map<SceneId, CategoryUnlockInfo> {
+  const byCategory = new Map<SceneCategory, SceneDef[]>();
+  for (const scene of allScenes) {
+    const list = byCategory.get(scene.category) ?? [];
+    list.push(scene);
+    byCategory.set(scene.category, list);
+  }
+
+  const result = new Map<SceneId, CategoryUnlockInfo>();
+  for (const [, scenes] of byCategory.entries()) {
+    const ordered = sortScenesByDifficulty(scenes);
+    for (let i = 0; i < ordered.length; i++) {
+      const scene = ordered[i];
+      const stats = getResolvedSceneStats(scene, savedScenes[scene.id]);
+      if (i === 0) {
+        result.set(scene.id, {
+          unlocked: true,
+          isComplete: stats.isComplete,
+          lockedBy: null,
+          orderInCategory: 1,
+          totalInCategory: ordered.length,
+        });
+      } else {
+        const prevScene = ordered[i - 1];
+        const prevComplete = getResolvedSceneStats(prevScene, savedScenes[prevScene.id]).isComplete;
+        result.set(scene.id, {
+          unlocked: prevComplete,
+          isComplete: stats.isComplete,
+          lockedBy: prevComplete ? null : prevScene,
+          orderInCategory: i + 1,
+          totalInCategory: ordered.length,
+        });
+      }
+    }
+  }
+  return result;
+}
 
 export function getSceneStats(scene: SceneDef, fills: Record<string, string>) {
   const total = scene.regions.length;
