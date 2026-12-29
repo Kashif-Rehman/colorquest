@@ -12,6 +12,7 @@ export type AppView =
 export type SceneId = string;
 
 export type SceneCategory =
+  | 'vector'
   | 'daily'
   | 'adventure'
   | 'map'
@@ -123,6 +124,8 @@ export interface SceneDef {
   lineArtImage?: string;
   /** When true, extract crisp black-ink contours directly from the full-color preview artwork */
   extractInkFromPreview?: boolean;
+  /** Optional pure infinite-resolution SVG vector scene identifier (0px blur at 2000%+ zoom) */
+  vectorSceneId?: string;
   /** Landmark alphabet pins positioned over the real illustration (0–100%) */
   pins?: ScenePin[];
   mapKind?: 'continents' | 'islands';

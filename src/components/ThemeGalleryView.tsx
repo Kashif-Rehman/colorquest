@@ -11,6 +11,8 @@ import {
 import { Icon } from './Icon';
 import { PaginationBar } from './PaginationBar';
 import { SceneSvg } from './SceneSvg';
+import { VectorArtworkPreview } from './VectorArtworkPreview';
+import { getPureVectorScene } from '../data/vectorScenes';
 
 const GALLERY_PAGE_SIZE = 12;
 
@@ -245,18 +247,34 @@ export function ThemeGalleryView({ state, onOpenScene }: ThemeGalleryViewProps) 
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-14 h-9 rounded-[9px] overflow-hidden bg-surface-low shrink-0">
-              {resumeCandidate.scene.previewImage ? (
-                <img
-                  src={resumeCandidate.scene.previewImage}
-                  alt={resumeCandidate.scene.title}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-secondary">
-                  <Icon name="brush" className="text-[18px]" />
-                </div>
-              )}
+              {(() => {
+                const rv = getPureVectorScene(resumeCandidate.scene.vectorSceneId);
+                if (rv) {
+                  return (
+                    <VectorArtworkPreview
+                      scene={rv}
+                      completedIds={state.scenes[resumeCandidate.scene.id]?.completedRegionIds}
+                      showCompleted={resumeCandidate.stats.isComplete}
+                      className="w-full h-full block"
+                    />
+                  );
+                }
+                if (resumeCandidate.scene.previewImage) {
+                  return (
+                    <img
+                      src={resumeCandidate.scene.previewImage}
+                      alt={resumeCandidate.scene.title}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  );
+                }
+                return (
+                  <div className="w-full h-full flex items-center justify-center text-secondary">
+                    <Icon name="brush" className="text-[18px]" />
+                  </div>
+                );
+              })()}
             </div>
             <div className="flex flex-col min-w-0">
               <span className="font-headline text-[14.5px] font-semibold text-ink truncate leading-tight">
@@ -297,8 +315,13 @@ export function ThemeGalleryView({ state, onOpenScene }: ThemeGalleryViewProps) 
               : saved?.sampleFilled && scene.previewImage
                 ? scene.previewImage
                 : scene.lineArtImage || scene.previewImage;
+            const vectorScene = getPureVectorScene(scene.vectorSceneId);
             const isMonochromeFallback =
-              !saved?.brushDataUrl && !saved?.sampleFilled && !scene.lineArtImage && !!scene.previewImage;
+              !vectorScene &&
+              !saved?.brushDataUrl &&
+              !saved?.sampleFilled &&
+              !scene.lineArtImage &&
+              !!scene.previewImage;
 
             return (
               <article
@@ -311,7 +334,16 @@ export function ThemeGalleryView({ state, onOpenScene }: ThemeGalleryViewProps) 
                 }`}
               >
                 <div className="relative aspect-[16/10] bg-surface-low overflow-hidden">
-                  {viewMode === 'artwork' && artworkImg ? (
+                  {vectorScene ? (
+                    <VectorArtworkPreview
+                      scene={vectorScene}
+                      completedIds={saved?.completedRegionIds}
+                      showCompleted={viewMode === 'artwork' || stats.isComplete}
+                      className={`w-full h-full block transition-transform duration-300 ${
+                        unlocked ? 'group-hover:scale-105' : 'grayscale-[75%] opacity-65'
+                      }`}
+                    />
+                  ) : viewMode === 'artwork' && artworkImg ? (
                     <img
                       src={artworkImg}
                       alt={scene.title}
@@ -338,6 +370,11 @@ export function ThemeGalleryView({ state, onOpenScene }: ThemeGalleryViewProps) 
                       showLabels={!stats.isComplete}
                       hideLabelsAfterFill
                     />
+                  )}
+                  {vectorScene && (
+                    <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-ink/80 text-white text-[10px] font-semibold tracking-wide backdrop-blur-xs">
+                      Vector HD
+                    </span>
                   )}
                   {!unlocked && (
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent flex flex-col items-center justify-center gap-1 p-3 text-center text-white">

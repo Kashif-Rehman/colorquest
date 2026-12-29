@@ -7,7 +7,7 @@ interface HelpModalProps {
 }
 
 const SHORTCUTS = [
-  { keys: '+ / =', label: 'Zoom in smoothly (up to 1200%)' },
+  { keys: '+ / =', label: 'Zoom in smoothly (up to 2000%)' },
   { keys: '-', label: 'Zoom out' },
   { keys: '0', label: 'Reset zoom to fit full canvas' },
   { keys: 'H', label: 'Highlight remaining areas for active number' },
@@ -72,7 +72,7 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
               Touch &amp; Mouse Zoom
             </span>
             <p className="text-ink-muted leading-snug">
-              Scroll wheel or pinch to zoom up to 1200%. Drag to pan across fine details; tap Fill to cover the full screen.
+              Scroll wheel or pinch to zoom up to 2000%. Drag to pan across fine details; tap Fill to cover the full screen.
             </p>
           </div>
           <div className="p-3.5 rounded-[12px] bg-surface-low border border-outline-variant flex flex-col gap-1">

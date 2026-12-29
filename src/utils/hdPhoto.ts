@@ -2,7 +2,7 @@
  * Build a crisp, halo-free 2x HD photo canvas using separable anti-ringing Catmull-Rom
  * bicubic upscaling plus a subtle local-clamped luminance clarity finish.
  * Preserves true photo hues and flat-region bit fidelity while eliminating bilinear
- * blur when users zoom into painted photos up to 1200%.
+ * blur when users zoom into painted photos up to 2000%.
  */
 
 export const PAINT_W = 2752;

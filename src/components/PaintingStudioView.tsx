@@ -25,6 +25,8 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
 } from './IllustratedCanvas';
+import { PureVectorCanvas } from './PureVectorCanvas';
+import { getPureVectorScene } from '../data/vectorScenes';
 
 interface PaintingStudioViewProps {
   scene: SceneDef;
@@ -81,10 +83,23 @@ export function PaintingStudioView({
   const [quietNote, setQuietNote] = useState<string | null>(null);
   const [showCompleteBanner, setShowCompleteBanner] = useState<boolean>(false);
   const [awardArtworkUrl, setAwardArtworkUrl] = useState<string | null>(null);
-  const [usePhotoColors, setUsePhotoColors] = useState<boolean>(() => Boolean(scene.previewImage));
-  const [effectivePalette, setEffectivePalette] = useState<PaletteDef>(palette);
+  const vectorScene = useMemo(
+    () => getPureVectorScene(scene.vectorSceneId),
+    [scene.vectorSceneId]
+  );
+  const hasNativeColors = Boolean(scene.previewImage || vectorScene);
+  const [usePhotoColors, setUsePhotoColors] = useState<boolean>(() => hasNativeColors);
+  const [effectivePalette, setEffectivePalette] = useState<PaletteDef>(
+    () => vectorScene?.palette ?? palette
+  );
 
-  const displayPalette = usePhotoColors && scene.previewImage ? effectivePalette : palette;
+  const displayPalette = vectorScene
+    ? usePhotoColors
+      ? vectorScene.palette
+      : palette
+    : usePhotoColors && scene.previewImage
+      ? effectivePalette
+      : palette;
 
   const canvasHandleRef = useRef<IllustratedCanvasHandle | null>(null);
   const dockScrollRef = useRef<HTMLDivElement | null>(null);
@@ -115,7 +130,7 @@ export function PaintingStudioView({
     return null;
   })();
 
-  const colorGuideUrl = scene.previewImage ?? null;
+  const colorGuideUrl = scene.previewImage ?? (vectorScene ? vectorScene.id : null);
 
   const validCompletedIds = useMemo(() => {
     if (regions.length === 0) return [];
@@ -158,12 +173,18 @@ export function PaintingStudioView({
   const isAllComplete = totalCount > 0 && paintedCount >= totalCount;
 
   useEffect(() => {
-    setUsePhotoColors(Boolean(scene.previewImage));
-    setEffectivePalette(palette);
-  }, [scene.id, scene.previewImage]);
+    setUsePhotoColors(Boolean(scene.previewImage || vectorScene));
+    if (vectorScene) {
+      setEffectivePalette(vectorScene.palette);
+    } else {
+      setEffectivePalette(palette);
+    }
+  }, [scene.id, scene.previewImage, vectorScene, palette]);
 
   useEffect(() => {
-    setRegions([]);
+    if (!vectorScene) {
+      setRegions([]);
+    }
     setShowColorGuide(false);
     setShowPaletteMenu(false);
     setShowExportMenu(false);
@@ -177,7 +198,7 @@ export function PaintingStudioView({
       awardTimerRef.current = null;
     }
     setActiveTool('bucket');
-  }, [scene.id, palette.id, usePhotoColors]);
+  }, [scene.id, palette.id, usePhotoColors, vectorScene]);
 
   useEffect(() => {
     return () => {
@@ -520,13 +541,13 @@ export function PaintingStudioView({
                 <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
                   Color Schemes
                 </div>
-                {scene.previewImage && (
+                {hasNativeColors && (
                   <button
                     type="button"
                     onClick={() => {
                       setUsePhotoColors(true);
                       setShowPaletteMenu(false);
-                      flashQuietNote('Original Photo Colors');
+                      flashQuietNote(vectorScene ? 'Original Vector Colors' : 'Original Photo Colors');
                     }}
                     className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[10px] text-left transition-colors ${
                       usePhotoColors
@@ -536,7 +557,7 @@ export function PaintingStudioView({
                   >
                     <div className="flex flex-col min-w-0">
                       <span className="text-[12px] font-semibold text-ink truncate">
-                        Original Photo Colors
+                        {vectorScene ? 'Original Vector Colors' : 'Original Photo Colors'}
                       </span>
                       <span className="text-[10px] font-medium text-secondary">
                         {effectivePalette.swatches.length} exact shades
@@ -729,28 +750,51 @@ export function PaintingStudioView({
 
       {/* Full-Bleed Sharp Square Map Stage (covers entire screen when zoomed in) */}
       <main className="relative flex-1 min-h-0 w-full overflow-hidden p-0">
-        <IllustratedCanvas
-          ref={canvasHandleRef}
-          scene={scene}
-          palette={palette}
-          completedIds={validCompletedIds}
-          sampleFilled={sampleFilled}
-          activeTool={activeTool}
-          activeLetter={activeLetter}
-          guideOn={true}
-          showColorGuide={showColorGuide}
-          hintActive={hintActive}
-          zoom={zoom}
-          usePhotoColors={usePhotoColors}
-          onZoomChange={setZoom}
-          onCoverZoomChange={setCoverZoom}
-          onRegionsReady={handleRegionsReady}
-          onToggleRegion={handleToggleRegion}
-          onMismatch={handleMismatch}
-          onHintUsed={() => setHintActive(false)}
-        />
+        {vectorScene ? (
+          <PureVectorCanvas
+            ref={canvasHandleRef}
+            vectorScene={vectorScene}
+            palette={palette}
+            useAuthoredColors={usePhotoColors}
+            completedIds={validCompletedIds}
+            sampleFilled={sampleFilled}
+            activeTool={activeTool}
+            activeLetter={activeLetter}
+            guideOn={true}
+            showColorGuide={showColorGuide}
+            hintActive={hintActive}
+            zoom={zoom}
+            onZoomChange={setZoom}
+            onCoverZoomChange={setCoverZoom}
+            onRegionsReady={handleRegionsReady}
+            onToggleRegion={handleToggleRegion}
+            onMismatch={handleMismatch}
+            onHintUsed={() => setHintActive(false)}
+          />
+        ) : (
+          <IllustratedCanvas
+            ref={canvasHandleRef}
+            scene={scene}
+            palette={palette}
+            completedIds={validCompletedIds}
+            sampleFilled={sampleFilled}
+            activeTool={activeTool}
+            activeLetter={activeLetter}
+            guideOn={true}
+            showColorGuide={showColorGuide}
+            hintActive={hintActive}
+            zoom={zoom}
+            usePhotoColors={usePhotoColors}
+            onZoomChange={setZoom}
+            onCoverZoomChange={setCoverZoom}
+            onRegionsReady={handleRegionsReady}
+            onToggleRegion={handleToggleRegion}
+            onMismatch={handleMismatch}
+            onHintUsed={() => setHintActive(false)}
+          />
+        )}
 
-        {/* Smooth 100%–1200% zoom controls anchored to the full viewport */}
+        {/* Smooth 100%–2000% zoom controls anchored to the full viewport */}
         <div className="absolute bottom-3 right-3 z-30 inline-flex items-center gap-1 px-1.5 py-1 bg-surface-lowest/95 backdrop-blur-sm border border-outline-variant rounded-full shadow-sm">
           <button
             type="button"
@@ -928,13 +972,13 @@ export function PaintingStudioView({
                 <Icon name="close" className="text-[18px]" />
               </button>
             </div>
-            {scene.previewImage && (
+            {hasNativeColors && (
               <button
                 type="button"
                 onClick={() => {
                   setUsePhotoColors(true);
                   setShowPaletteMenu(false);
-                  flashQuietNote('Original Photo Colors');
+                  flashQuietNote(vectorScene ? 'Original Vector Colors' : 'Original Photo Colors');
                 }}
                 className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-[12px] text-left transition-colors ${
                   usePhotoColors
@@ -944,7 +988,7 @@ export function PaintingStudioView({
               >
                 <div className="flex flex-col min-w-0">
                   <span className="text-[13px] font-semibold text-ink truncate">
-                    Original Photo Colors
+                    {vectorScene ? 'Original Vector Colors' : 'Original Photo Colors'}
                   </span>
                   <span className="text-[10.5px] font-medium text-secondary">
                     {effectivePalette.swatches.length} exact shades

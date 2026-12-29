@@ -1,9 +1,11 @@
 import { SavedSceneState, SceneCategory, SceneDef, SceneDifficulty, SceneId } from '../types';
 import { DAILY_ESTIMATED_REGIONS, DAILY_SCENES } from './dailyScenes';
 import { EASY_ESTIMATED_REGIONS, EASY_SCENES } from './easyScenes';
+import { PURE_VECTOR_SCENES } from './vectorScenes';
 
 export const SCENE_CATEGORIES: { id: 'all' | SceneCategory; label: string }[] = [
   { id: 'all', label: 'All Scenes' },
+  { id: 'vector', label: 'Vector HD' },
   { id: 'adventure', label: 'Story Adventure' },
   { id: 'map', label: 'Maps & Atlases' },
   { id: 'nature', label: 'Nature' },
@@ -138,7 +140,29 @@ export const GENERATED_IMAGES = {
   advCh6Aurora: '/src/assets/images/adv_ch6_aurora_1798473745328.jpg',
 };
 
+export const VECTOR_SCENE_DEFS: SceneDef[] = PURE_VECTOR_SCENES.map((vs, idx) => ({
+  id: vs.id,
+  title: vs.title,
+  shortTitle: vs.shortTitle,
+  subtitle: vs.subtitle,
+  category: 'vector',
+  categoryLabel: 'Vector HD',
+  letterRange: `1–${vs.palette.swatches.length}`,
+  viewBox: '0 0 1200 750',
+  vectorSceneId: vs.id,
+  stage: idx + 1,
+  difficulty: vs.difficulty,
+  description: vs.description,
+  regions: [],
+  decorations: [],
+}));
+
+export const VECTOR_ESTIMATED_REGIONS: Record<string, number> = Object.fromEntries(
+  PURE_VECTOR_SCENES.map((vs) => [vs.id, vs.shapes.length])
+);
+
 export const SCENES: SceneDef[] = [
+  ...VECTOR_SCENE_DEFS,
   {
     id: 'map',
     title: 'Coastal Archipelago Map',
@@ -1577,6 +1601,7 @@ const BASE_ESTIMATED_REGIONS: Record<string, number> = {
 
 /** 80% of baseline hardness matching the updated gentler segmentation engine */
 export const SCENE_ESTIMATED_REGIONS: Record<string, number> = {
+  ...VECTOR_ESTIMATED_REGIONS,
   ...DAILY_ESTIMATED_REGIONS,
   ...EASY_ESTIMATED_REGIONS,
   ...Object.fromEntries(

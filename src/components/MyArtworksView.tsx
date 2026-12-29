@@ -6,6 +6,8 @@ import { getAllPlayableScenes, getResolvedSceneStats } from '../data/scenes';
 import { Icon } from './Icon';
 import { PaginationBar } from './PaginationBar';
 import { SceneSvg } from './SceneSvg';
+import { VectorArtworkPreview } from './VectorArtworkPreview';
+import { getPureVectorScene } from '../data/vectorScenes';
 
 const ARTWORKS_PAGE_SIZE = 8;
 
@@ -162,7 +164,9 @@ export function MyArtworksView({ state, onOpenScene, onResetScene }: MyArtworksV
               (state.scenes[scene.id]?.sampleFilled && scene.previewImage
                 ? scene.previewImage
                 : scene.lineArtImage || scene.previewImage);
+            const vectorScene = getPureVectorScene(scene.vectorSceneId);
             const isMonochromeFallback =
+              !vectorScene &&
               !savedSnap &&
               !state.scenes[scene.id]?.sampleFilled &&
               !scene.lineArtImage &&
@@ -173,7 +177,14 @@ export function MyArtworksView({ state, onOpenScene, onResetScene }: MyArtworksV
                 className="h-full flex flex-col bg-surface-lowest border border-outline-variant rounded-[16px] studio-shadow overflow-hidden"
               >
                 <div className="relative aspect-[16/9] bg-surface-low overflow-hidden">
-                  {previewMode === 'artwork' && previewImg ? (
+                  {vectorScene ? (
+                    <VectorArtworkPreview
+                      scene={vectorScene}
+                      completedIds={state.scenes[scene.id]?.completedRegionIds}
+                      showCompleted={previewMode === 'artwork' || stats.isComplete}
+                      className="w-full h-full block"
+                    />
+                  ) : previewMode === 'artwork' && previewImg ? (
                     <img
                       src={previewImg}
                       alt={scene.title}

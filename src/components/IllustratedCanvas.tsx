@@ -24,8 +24,18 @@ import {
 import { PAINT_H, PAINT_W, buildCrispPhotoCanvas } from '../utils/hdPhoto';
 
 const PARCHMENT_BG = '#FAF6EE';
-const SEG_CACHE_VER = 'v21';
+const SEG_CACHE_VER = 'v23';
 const MAX_CACHE_ENTRIES = 3;
+
+function triggerHaptic(pattern: number | number[]) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // Ignore unsupported vibration API
+  }
+}
 
 // Cache compiled Path2D objects per SegmentedScene so fills & exports stay instantaneous
 const REGION_PATH2D_CACHE = new WeakMap<SegmentedScene, (Path2D | null)[]>();
@@ -39,7 +49,7 @@ function getRegionPath2Ds(seg: SegmentedScene): (Path2D | null)[] {
 }
 
 export const MIN_ZOOM = 1;
-export const MAX_ZOOM = 12;
+export const MAX_ZOOM = 20;
 
 // Small LRU cache so reopening recent maps is instantaneous without bloating memory
 const SEGMENT_CACHE = new Map<string, SegmentedScene>();
@@ -139,6 +149,7 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
     const segRef = useRef<SegmentedScene | null>(null);
     const previewImgRef = useRef<HTMLImageElement | null>(null);
     const hdPhotoCanvasRef = useRef<HTMLCanvasElement | null>(null);
+    const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
 
     const onRegionsReadyRef = useRef(onRegionsReady);
     onRegionsReadyRef.current = onRegionsReady;
@@ -180,14 +191,15 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
     const [regions, setRegions] = useState<DiscoveredRegion[]>([]);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [contourPathD, setContourPathD] = useState<string | null>(null);
+    const [detailPathD, setDetailPathD] = useState<string | null>(null);
     const [isPanning, setIsPanning] = useState(false);
     const [ripple, setRipple] = useState<TapRipple | null>(null);
 
     const completedSet = useMemo(() => new Set(completedIds), [completedIds]);
-    const isComplete = regions.length > 0 && completedSet.size >= regions.length;
-    const showPurePhoto = Boolean(
-      (isComplete || sampleFilled) && usePhotoColors && hasPreviewImg
-    );
+    const isAllPainted =
+      sampleFilled || (regions.length > 0 && completedSet.size >= regions.length);
+    const showExactCompletePhoto = Boolean(isAllPainted && usePhotoColors && hasPreviewImg && scene.previewImage);
+    const hasVectorInk = Boolean(contourPathD || detailPathD);
 
     // Observe the full-bleed viewport so Fit fills max space & Zoom covers 100% of screen
     useEffect(() => {
@@ -306,6 +318,7 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
       setRegions([]);
       setLoadError(null);
       setContourPathD(null);
+      setDetailPathD(null);
       segRef.current = null;
       previewImgRef.current = null;
       hdPhotoCanvasRef.current = null;
@@ -326,7 +339,6 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
         if (cancelled) return;
         segRef.current = seg;
         previewImgRef.current = prevImg;
-        // Build anti-ringing 2x Catmull-Rom HD photo once per scene load so zoomed painted photos look super crisp
         hdPhotoCanvasRef.current =
           prevImg && usePhotoColors ? buildCrispPhotoCanvas(prevImg, PAINT_W, PAINT_H) : null;
         setHasPreviewImg(Boolean(prevImg));
@@ -336,13 +348,14 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
           const iCtx = inkCanvas.getContext('2d');
           if (iCtx) {
             iCtx.clearRect(0, 0, INK_W, INK_H);
-            // Only upload the 33MB raster 4K ink canvas when live SVG contourPathD is not active
-            if (!seg.contourPathD) {
+            // Only upload the 33MB raster 4K ink canvas when live SVG vector ink is unavailable
+            if (!seg.contourPathD && !seg.detailPathD) {
               iCtx.putImageData(seg.inkImageData, 0, 0);
             }
           }
         }
         setContourPathD(seg.contourPathD);
+        setDetailPathD(seg.detailPathD);
         setRegions(seg.regions);
         onRegionsReadyRef.current(seg.regions, seg.effectivePalette);
         setReady(true);
@@ -443,7 +456,7 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
       };
     }, [scene.id, scene.lineArtImage, scene.mapDesignImage, scene.previewImage, palette.id, usePhotoColors]);
 
-    // Render filled regions at crisp 2x HD (2752x1536) with exact vector Path2D boundaries
+    // Render filled regions into target export/snapshot canvas (exact photo pixels clipped to vector Path2Ds in photo mode!)
     const drawPaintedRegions = useCallback(
       (
         ctx: CanvasRenderingContext2D,
@@ -451,7 +464,8 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
         targetH: number,
         seg: SegmentedScene
       ) => {
-        const allPainted = seg.regions.length > 0 && completedSet.size >= seg.regions.length;
+        const allPainted =
+          sampleFilled || (seg.regions.length > 0 && completedSet.size >= seg.regions.length);
         const hdSource = hdPhotoCanvasRef.current || previewImgRef.current;
         const activePalette = seg.effectivePalette;
         const path2Ds = getRegionPath2Ds(seg);
@@ -460,8 +474,7 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
 
         ctx.clearRect(0, 0, targetW, targetH);
 
-        if ((sampleFilled || (allPainted && usePhotoColors)) && hdSource) {
-          // Crisp full-resolution sharpened photo with zero missing bits and zero blur
+        if (allPainted && usePhotoColors && hdSource) {
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(hdSource, 0, 0, targetW, targetH);
@@ -471,13 +484,11 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
         if (!allPainted && completedSet.size === 0) return;
 
         if (usePhotoColors && hdSource) {
-          // Build a seamless opaque vector mask across all completed regions,
-          // then composite the crisp 2x HD photo through it via source-in.
           ctx.save();
           ctx.scale(sx, sy);
           ctx.fillStyle = '#000000';
           ctx.strokeStyle = '#000000';
-          ctx.lineWidth = 0.28;
+          ctx.lineWidth = 0.36;
           ctx.lineJoin = 'round';
           for (const region of seg.regions) {
             if (!allPainted && !completedSet.has(region.id)) continue;
@@ -496,10 +507,9 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
           return;
         }
 
-        // Stylized Palette mode: infinite-sharp vector Path2D fills with matching hairline overlap
         ctx.save();
         ctx.scale(sx, sy);
-        ctx.lineWidth = 0.34;
+        ctx.lineWidth = 0.36;
         ctx.lineJoin = 'round';
         for (const region of seg.regions) {
           if (!allPainted && !completedSet.has(region.id)) continue;
@@ -518,14 +528,64 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
       [completedSet, sampleFilled, usePhotoColors]
     );
 
-    const redrawPaintLayer = useCallback(() => {
+    const strokeVectorInk = useCallback(
+      (
+        ctx: CanvasRenderingContext2D,
+        targetW: number,
+        targetH: number,
+        seg: SegmentedScene
+      ) => {
+        if (!seg.contourPathD && !seg.detailPathD) {
+          if (inkCanvasRef.current) {
+            ctx.drawImage(inkCanvasRef.current, 0, 0, targetW, targetH);
+          }
+          return;
+        }
+        ctx.save();
+        ctx.scale(targetW / SEG_W, targetH / SEG_H);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (seg.detailPathD) {
+          ctx.strokeStyle = '#1E1914';
+          ctx.globalAlpha = seg.contourPathD ? 0.86 : 1;
+          ctx.lineWidth = seg.contourPathD ? 0.72 : 1.05;
+          ctx.stroke(new Path2D(seg.detailPathD));
+          ctx.globalAlpha = 1;
+        }
+        if (seg.contourPathD) {
+          ctx.strokeStyle = '#1A1612';
+          ctx.lineWidth = 1.1;
+          ctx.stroke(new Path2D(seg.contourPathD));
+        }
+        ctx.restore();
+      },
+      []
+    );
+
+    // Infinite-resolution live SVG vector fill list (0.00px blur at 2000%+ zoom!)
+    const paintedVectorPaths = useMemo(() => {
       const seg = segRef.current;
-      const paintCanvas = paintCanvasRef.current;
-      if (!seg || !paintCanvas) return;
-      const ctx = paintCanvas.getContext('2d');
-      if (!ctx) return;
-      drawPaintedRegions(ctx, PAINT_W, PAINT_H, seg);
-    }, [drawPaintedRegions]);
+      if (!ready || !seg) return [];
+      const allPainted =
+        sampleFilled || (seg.regions.length > 0 && completedSet.size >= seg.regions.length);
+      if (!allPainted && completedSet.size === 0) return [];
+      const activePalette = seg.effectivePalette;
+      const out: Array<{ id: number; d: string; color: string }> = [];
+      for (const region of seg.regions) {
+        if (!allPainted && !completedSet.has(region.id)) continue;
+        const d = seg.regionPathDs[region.id];
+        if (!d) continue;
+        const sw = getSwatchForLetter(activePalette, region.letter);
+        const color =
+          usePhotoColors && region.trueHex
+            ? region.trueHex
+            : region.isDuoSecondary && sw.secondaryHex
+              ? sw.secondaryHex
+              : sw.hex;
+        out.push({ id: region.id, d, color });
+      }
+      return out;
+    }, [ready, completedSet, sampleFilled, usePhotoColors]);
 
     // Infinite-resolution vector SVG highlight overlay for the active color swatch
     const activeHighlight = useMemo(() => {
@@ -629,11 +689,6 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
       };
     }, [ready, sampleFilled, showColorGuide, activeTool, activeLetter, completedSet, zoom, hintActive]);
 
-    useEffect(() => {
-      if (!ready) return;
-      redrawPaintLayer();
-    }, [ready, redrawPaintLayer]);
-
     useImperativeHandle(ref, () => ({
       exportPng(title: string, tier: '4k' | '8k' = '4k') {
         const targetW = tier === '8k' ? EXPORT_8K_W : INK_W;
@@ -652,37 +707,12 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
           ctx.fillRect(0, 0, w, h);
 
           const seg = segRef.current;
-          const allDone =
-            (seg && seg.regions.length > 0 && completedSet.size >= seg.regions.length) ||
-            sampleFilled;
-          const hdSource = hdPhotoCanvasRef.current || previewImgRef.current;
-
-          if (allDone && usePhotoColors && hdSource) {
-            ctx.drawImage(hdSource, 0, 0, w, h);
-          } else if (seg) {
-            // Render exact vector fills + crisp HD photo directly at 4K/8K output resolution
-            const paintLayer = document.createElement('canvas');
-            paintLayer.width = w;
-            paintLayer.height = h;
-            const pCtx = paintLayer.getContext('2d');
-            if (pCtx) {
-              drawPaintedRegions(pCtx, w, h, seg);
-              ctx.drawImage(paintLayer, 0, 0, w, h);
-            } else if (paintCanvasRef.current) {
-              ctx.drawImage(paintCanvasRef.current, 0, 0, w, h);
-            }
-
-            if (seg.contourPathD) {
-              ctx.save();
-              ctx.scale(w / SEG_W, h / SEG_H);
-              ctx.strokeStyle = '#1B1713';
-              ctx.lineWidth = 1.05;
-              ctx.lineCap = 'round';
-              ctx.lineJoin = 'round';
-              ctx.stroke(new Path2D(seg.contourPathD));
-              ctx.restore();
-            } else if (inkCanvasRef.current) {
-              ctx.drawImage(inkCanvasRef.current, 0, 0, w, h);
+          if (seg) {
+            const allDone =
+              sampleFilled || (seg.regions.length > 0 && completedSet.size >= seg.regions.length);
+            drawPaintedRegions(ctx, w, h, seg);
+            if (!(allDone && usePhotoColors && (hdPhotoCanvasRef.current || previewImgRef.current))) {
+              strokeVectorInk(ctx, w, h, seg);
             }
           }
 
@@ -713,25 +743,12 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
         ctx.fillStyle = PARCHMENT_BG;
         ctx.fillRect(0, 0, out.width, out.height);
         const seg = segRef.current;
-        const allDone =
-          (seg && seg.regions.length > 0 && completedSet.size >= seg.regions.length) ||
-          sampleFilled;
-        const hdSource = hdPhotoCanvasRef.current || previewImgRef.current;
-        if (allDone && usePhotoColors && hdSource) {
-          ctx.drawImage(hdSource, 0, 0, out.width, out.height);
-        } else {
-          if (paintCanvasRef.current) ctx.drawImage(paintCanvasRef.current, 0, 0, out.width, out.height);
-          if (seg?.contourPathD) {
-            ctx.save();
-            ctx.scale(out.width / SEG_W, out.height / SEG_H);
-            ctx.strokeStyle = '#1B1713';
-            ctx.lineWidth = 1.05;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.stroke(new Path2D(seg.contourPathD));
-            ctx.restore();
-          } else if (inkCanvasRef.current) {
-            ctx.drawImage(inkCanvasRef.current, 0, 0, out.width, out.height);
+        if (seg) {
+          const allDone =
+            sampleFilled || (seg.regions.length > 0 && completedSet.size >= seg.regions.length);
+          drawPaintedRegions(ctx, out.width, out.height, seg);
+          if (!(allDone && usePhotoColors && (hdPhotoCanvasRef.current || previewImgRef.current))) {
+            strokeVectorInk(ctx, out.width, out.height, seg);
           }
         }
         try {
@@ -751,25 +768,12 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
         ctx.fillStyle = PARCHMENT_BG;
         ctx.fillRect(0, 0, out.width, out.height);
         const seg = segRef.current;
-        const allDone =
-          (seg && seg.regions.length > 0 && completedSet.size >= seg.regions.length) ||
-          sampleFilled;
-        const hdSource = hdPhotoCanvasRef.current || previewImgRef.current;
-        if (allDone && usePhotoColors && hdSource) {
-          ctx.drawImage(hdSource, 0, 0, out.width, out.height);
-        } else {
-          if (paintCanvasRef.current) ctx.drawImage(paintCanvasRef.current, 0, 0, out.width, out.height);
-          if (seg?.contourPathD) {
-            ctx.save();
-            ctx.scale(out.width / SEG_W, out.height / SEG_H);
-            ctx.strokeStyle = '#1B1713';
-            ctx.lineWidth = 1.05;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.stroke(new Path2D(seg.contourPathD));
-            ctx.restore();
-          } else if (inkCanvasRef.current) {
-            ctx.drawImage(inkCanvasRef.current, 0, 0, out.width, out.height);
+        if (seg) {
+          const allDone =
+            sampleFilled || (seg.regions.length > 0 && completedSet.size >= seg.regions.length);
+          drawPaintedRegions(ctx, out.width, out.height, seg);
+          if (!(allDone && usePhotoColors && (hdPhotoCanvasRef.current || previewImgRef.current))) {
+            strokeVectorInk(ctx, out.width, out.height, seg);
           }
         }
         try {
@@ -780,12 +784,12 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
       },
       zoomIn() {
         const cur = zoomRef.current;
-        const step = cur < 2 ? 0.5 : cur < 5 ? 1 : 1.5;
+        const step = cur < 2 ? 0.5 : cur < 5 ? 1 : cur < 10 ? 1.5 : 2.5;
         zoomToPoint(cur + step);
       },
       zoomOut() {
         const cur = zoomRef.current;
-        const step = cur <= 2 ? 0.5 : cur <= 5 ? 1 : 1.5;
+        const step = cur <= 2 ? 0.5 : cur <= 5 ? 1 : cur <= 10 ? 1.5 : 2.5;
         zoomToPoint(cur - step);
       },
       resetZoom() {
@@ -831,20 +835,52 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
       return id >= 0 ? seg.regions[id] ?? null : null;
     };
 
+    const tryDoubleTapZoom = (clientX: number, clientY: number) => {
+      const now = Date.now();
+      const prev = lastTapRef.current;
+      if (prev && now - prev.time < 280 && Math.hypot(clientX - prev.x, clientY - prev.y) < 28) {
+        lastTapRef.current = null;
+        const scroller = scrollContainerRef.current;
+        if (scroller) {
+          const rect = scroller.getBoundingClientRect();
+          const targetZoom = zoomRef.current > 1.35 ? 1 : 3.5;
+          zoomToPoint(targetZoom, clientX - rect.left, clientY - rect.top);
+          triggerHaptic(10);
+        }
+        return true;
+      }
+      lastTapRef.current = { time: now, x: clientX, y: clientY };
+      return false;
+    };
+
     const handleTapRegion = (clientX: number, clientY: number) => {
-      if (!ready || showColorGuide || sampleFilled) return;
+      if (!ready || showColorGuide) return;
+      if (sampleFilled) {
+        tryDoubleTapZoom(clientX, clientY);
+        return;
+      }
       const region = findRegionAtPoint(clientX, clientY);
-      if (!region) return;
+      if (!region) {
+        tryDoubleTapZoom(clientX, clientY);
+        return;
+      }
 
       const isDone = completedSet.has(region.id);
 
       if (activeTool === 'eraser') {
-        if (isDone) onToggleRegion(region, 'erase');
+        if (isDone) {
+          triggerHaptic(16);
+          onToggleRegion(region, 'erase');
+        }
         return;
       }
 
-      if (isDone) return;
+      if (isDone) {
+        tryDoubleTapZoom(clientX, clientY);
+        return;
+      }
 
+      lastTapRef.current = null;
       if (guideOn && (!activeLetter || region.letter !== activeLetter)) {
         const canvas = paintCanvasRef.current;
         if (canvas) {
@@ -856,10 +892,12 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
             setRipple((curr) => (curr && Date.now() - curr.id >= 420 ? null : curr));
           }, 480);
         }
+        triggerHaptic([14, 24, 14]);
         onMismatch(region.letter);
         return;
       }
 
+      triggerHaptic(8);
       if (hintActive) onHintUsed();
       onToggleRegion(region, 'fill');
     };
@@ -1026,20 +1064,72 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
     return (
       <div
         ref={scrollContainerRef}
-        className="relative w-full h-full overflow-auto bg-[#F3ECE0] dark:bg-[#1B1915] touch-none"
+        className="relative w-full h-full overflow-auto bg-[#F3ECE0] dark:bg-[#1B1915] touch-none overscroll-none"
       >
         {/* flex + m-auto centers cleanly at Fit and collapses smoothly to 0 to cover full screen on zoom */}
         <div className="flex min-w-full min-h-full">
           <div
             ref={stageElRef}
             style={{ width: `${stageW}px`, height: `${stageH}px` }}
-            className="relative m-auto shrink-0 rounded-none bg-[#FAF6EE] border border-outline-variant/60 select-none overflow-hidden"
+            className="relative m-auto shrink-0 rounded-none bg-[#FAF6EE] border border-outline-variant/60 select-none overflow-hidden will-change-transform"
           >
-            {/* Crisp 2x HD (2752x1536) vector-clipped paint fill layer */}
+            {/* Exact 1:1 artwork match: painted regions reveal genuine original photo pixels clipped to infinite-resolution Bézier paths (0% color shown before painting!) */}
+            {showExactCompletePhoto && scene.previewImage ? (
+              <img
+                src={scene.previewImage}
+                alt={scene.title}
+                draggable={false}
+                className="absolute inset-0 w-full h-full object-fill pointer-events-none block select-none"
+              />
+            ) : paintedVectorPaths.length > 0 && (
+              <svg
+                viewBox={`0 0 ${SEG_W} ${SEG_H}`}
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                shapeRendering="geometricPrecision"
+                className="absolute inset-0 w-full h-full pointer-events-none block select-none"
+              >
+                {usePhotoColors && scene.previewImage && (
+                  <defs>
+                    <clipPath id="cq-photo-clip" clipPathUnits="userSpaceOnUse">
+                      {paintedVectorPaths.map((item) => (
+                        <path key={item.id} d={item.d} clipRule="evenodd" />
+                      ))}
+                    </clipPath>
+                  </defs>
+                )}
+                {/* Seam-seal base fills guarantee 0.000px gaps between adjacent painted shapes */}
+                {paintedVectorPaths.map((item) => (
+                  <path
+                    key={item.id}
+                    d={item.d}
+                    fill={item.color}
+                    stroke={item.color}
+                    strokeWidth={0.45}
+                    strokeLinejoin="round"
+                    fillRule="evenodd"
+                  />
+                ))}
+                {/* Genuine exact photo pixels clipped cleanly inside painted regions */}
+                {usePhotoColors && scene.previewImage && (
+                  <image
+                    href={scene.previewImage}
+                    x={0}
+                    y={0}
+                    width={SEG_W}
+                    height={SEG_H}
+                    preserveAspectRatio="none"
+                    clipPath="url(#cq-photo-clip)"
+                  />
+                )}
+              </svg>
+            )}
+
+            {/* Transparent pointer-event hit target for pixel-accurate region taps & panning */}
             <canvas
               ref={paintCanvasRef}
-              width={PAINT_W}
-              height={PAINT_H}
+              width={1}
+              height={1}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
@@ -1132,34 +1222,48 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
               </svg>
             )}
 
-            {/* True 4K (3840x2160) transparent black-ink outlines (kept mounted for exports/snapshots; hidden when live vector SVG or pure photo is shown) */}
+            {/* Fallback 4K raster ink overlay (hidden whenever live infinite-resolution vector ink or complete exact photo is shown) */}
             <canvas
               ref={inkCanvasRef}
               width={INK_W}
               height={INK_H}
               className={`absolute inset-0 w-full h-full pointer-events-none block transition-opacity duration-300 ${
-                showPurePhoto || contourPathD ? 'opacity-0' : 'opacity-100'
+                hasVectorInk || showExactCompletePhoto ? 'opacity-0' : 'opacity-100'
               }`}
             />
 
-            {/* Infinite-resolution vector SVG contour outlines (stays razor-sharp at 100%-1200% zoom) */}
-            {contourPathD && !showPurePhoto && (
+            {/* Infinite-resolution dual vector ink layers: continuous photo-matched details + crisp primary region contours */}
+            {hasVectorInk && !showExactCompletePhoto && (
               <svg
                 viewBox={`0 0 ${SEG_W} ${SEG_H}`}
-                preserveAspectRatio="xMidYMid meet"
+                preserveAspectRatio="none"
                 aria-hidden="true"
                 shapeRendering="geometricPrecision"
                 className="absolute inset-0 w-full h-full pointer-events-none block select-none transition-opacity duration-300"
               >
-                <path
-                  d={contourPathD}
-                  fill="none"
-                  stroke="#1B1713"
-                  strokeWidth={1.15}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  vectorEffect="non-scaling-stroke"
-                />
+                {detailPathD && (
+                  <path
+                    d={detailPathD}
+                    fill="none"
+                    stroke="#1E1914"
+                    strokeOpacity={contourPathD ? 0.78 : 1}
+                    strokeWidth={contourPathD ? 0.72 : 1.05}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
+                {contourPathD && (
+                  <path
+                    d={contourPathD}
+                    fill="none"
+                    stroke="#1A1612"
+                    strokeWidth={1.12}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
               </svg>
             )}
 
@@ -1241,18 +1345,11 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
               />
             )}
 
-            {/* Initial loading preview */}
+            {/* Clean monochrome loading state so zero color appears before painting */}
             {!ready && !loadError && (
-              <div className="absolute inset-0 flex items-center justify-center bg-[#FAF6EE]/85 pointer-events-none">
-                {scene.lineArtImage && (
-                  <img
-                    src={scene.lineArtImage}
-                    alt={scene.title}
-                    className="absolute inset-0 w-full h-full object-cover opacity-50"
-                  />
-                )}
+              <div className="absolute inset-0 flex items-center justify-center bg-[#FAF6EE] pointer-events-none">
                 <div className="relative z-10 px-4 py-2 rounded-full bg-surface-lowest/95 border border-outline-variant text-[12px] font-semibold text-ink shadow-sm">
-                  Preparing crisp artwork…
+                  Preparing Ultra-HD artwork…
                 </div>
               </div>
             )}
@@ -1266,12 +1363,13 @@ export const IllustratedCanvas = forwardRef<IllustratedCanvasHandle, Illustrated
               </div>
             )}
 
-            {/* Full native-resolution color reference peek overlay */}
+            {/* Full native-resolution color reference peek overlay aligned 0.00px edge-to-edge */}
             {showColorGuide && scene.previewImage && (
               <img
                 src={scene.previewImage}
                 alt={`${scene.title} color reference`}
-                className="absolute inset-0 w-full h-full object-cover pointer-events-none opacity-92"
+                draggable={false}
+                className="absolute inset-0 w-full h-full object-fill pointer-events-none"
               />
             )}
           </div>
