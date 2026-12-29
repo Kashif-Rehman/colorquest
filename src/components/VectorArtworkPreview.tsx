@@ -80,6 +80,7 @@ export const VectorArtworkPreview: React.FC<VectorArtworkPreviewProps> = ({
             d={sh.d}
             fill={painted ? fillUrl : '#FAF6EE'}
             fillRule={sh.fillRule ?? 'nonzero'}
+            transform={sh.transform}
             stroke={
               painted
                 ? sh.keepInkWhenDone
@@ -97,6 +98,7 @@ export const VectorArtworkPreview: React.FC<VectorArtworkPreviewProps> = ({
         <path
           key={idx}
           d={dec.d}
+          transform={dec.transform}
           fill={dec.fill ?? 'none'}
           stroke={dec.strokeColor ?? '#181410'}
           strokeWidth={dec.strokeWidth ?? 1.6}

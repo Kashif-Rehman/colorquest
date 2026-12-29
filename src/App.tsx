@@ -22,8 +22,26 @@ import {
   getAllScenes,
   getResolvedSceneStats,
   getSceneById,
+  setCustomVectorScenes,
   setDynamicCloudScenes,
 } from './data/scenes';
+import { registerCustomVectorScenes } from './data/vectorScenes';
+import {
+  exportCustomSvgsBackupJson,
+  loadImportedVectorScenes,
+  parseSvgToPureVectorScene,
+  saveImportedVectorScenes,
+  vectorSceneToSceneDef,
+} from './utils/importSvg';
+import {
+  deleteCustomSvgInCloud,
+  fetchCatalogSvgsFromCloud,
+  loadCustomSvgsFromCloud,
+  mergeAndPushCustomSvgs,
+  publishCatalogSvgToCloud,
+  syncCustomSvgToCloud,
+  unpublishCatalogSvgFromCloud,
+} from './utils/customSvgCloud';
 import { evaluateBadges } from './data/badges';
 import {
   catalogDocToSceneDef,
@@ -89,6 +107,44 @@ function StudioApp() {
   const [dailyTasks, setDailyTasks] = useState<DailyTaskDoc[]>([]);
   const [catalogScenes, setCatalogScenes] = useState<CatalogSceneDoc[]>([]);
   const [catalogVersion, setCatalogVersion] = useState(0);
+  const customSvgsRef = useRef<ReturnType<typeof loadImportedVectorScenes>>([]);
+  const publishedSvgsRef = useRef<ReturnType<typeof loadImportedVectorScenes>>([]);
+  const [publishedSvgIds, setPublishedSvgIds] = useState<string[]>([]);
+  const [publishingSvgIds, setPublishingSvgIds] = useState<string[]>([]);
+
+  const rebuildVectorRegistry = useCallback(() => {
+    const pubIds = new Set(publishedSvgsRef.current.map((s) => s.id));
+    const seen = new Set<string>();
+    const combined: ReturnType<typeof loadImportedVectorScenes> = [];
+    for (const s of [...customSvgsRef.current, ...publishedSvgsRef.current]) {
+      if (!seen.has(s.id)) {
+        seen.add(s.id);
+        combined.push(s);
+      }
+    }
+    registerCustomVectorScenes(combined);
+    const defs = combined.map((vs, idx) => {
+      const def = vectorSceneToSceneDef(vs, idx);
+      return pubIds.has(vs.id) ? { ...def, categoryLabel: 'Vector HD' } : def;
+    });
+    const counts = Object.fromEntries(combined.map((vs) => [vs.id, vs.shapes.length]));
+    setCustomVectorScenes(defs, counts);
+    setPublishedSvgIds(Array.from(pubIds));
+    setCatalogVersion((v) => v + 1);
+  }, []);
+
+  const syncCustomSvgsRegistry = useCallback(
+    (list: ReturnType<typeof loadImportedVectorScenes>) => {
+      customSvgsRef.current = list;
+      rebuildVectorRegistry();
+    },
+    [rebuildVectorRegistry]
+  );
+
+  useEffect(() => {
+    const saved = loadImportedVectorScenes();
+    if (saved.length > 0) syncCustomSvgsRegistry(saved);
+  }, [syncCustomSvgsRegistry]);
 
   // App lifecycle states: logo splash, guide, exit modal, closed farewell
   const [showSplash, setShowSplash] = useState(true);
@@ -120,17 +176,262 @@ function StudioApp() {
     toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 2800);
   }, []);
 
+  const handleImportSvgFiles = useCallback(
+    async (files: FileList | File[]) => {
+      if (!isAdminUser(userRef.current)) {
+        showToast('Only the studio admin can import SVGs');
+        return;
+      }
+      const fileArr = Array.from(files);
+      if (fileArr.length === 0) return;
+      const added: ReturnType<typeof loadImportedVectorScenes> = [];
+      let lastError: string | null = null;
+      for (const file of fileArr) {
+        try {
+          const text = await file.text();
+          const parsed = parseSvgToPureVectorScene(text, file.name);
+          added.push(parsed);
+        } catch (err) {
+          lastError = err instanceof Error ? err.message : 'Could not import SVG file.';
+        }
+      }
+      if (added.length > 0) {
+        const next = [...added, ...customSvgsRef.current];
+        const savedOk = saveImportedVectorScenes(next);
+        syncCustomSvgsRegistry(next);
+
+        let cloudNote = '';
+        const currentUser = userRef.current;
+        if (currentUser?.emailVerified && hasMergedForUidRef.current) {
+          let syncedCloud = 0;
+          let oversized = 0;
+          for (const scene of added) {
+            try {
+              const status = await syncCustomSvgToCloud(currentUser, scene);
+              if (status === 'synced') syncedCloud += 1;
+              if (status === 'oversized') oversized += 1;
+            } catch (err) {
+              console.error('Custom SVG cloud save failed:', err);
+            }
+          }
+          if (syncedCloud > 0 && oversized === 0) {
+            cloudNote = ' · saved to cloud';
+          } else if (oversized > 0) {
+            cloudNote = ' · too large for cloud (kept locally)';
+          }
+        }
+
+        if (!savedOk && !cloudNote.includes('saved to cloud')) {
+          showToast('Imported for this session (browser storage is full)');
+        } else if (added.length === 1) {
+          showToast(
+            `Imported "${added[0].title}" (${added[0].shapes.length} regions, ${added[0].palette.swatches.length} colors)${cloudNote}`
+          );
+        } else {
+          showToast(`Imported ${added.length} SVG artworks${cloudNote}`);
+        }
+      } else if (lastError) {
+        showToast(lastError);
+      }
+    },
+    [showToast, syncCustomSvgsRegistry]
+  );
+
+  const handleDeleteCustomSvg = useCallback(
+    (sceneId: SceneId) => {
+      if (!isAdminUser(userRef.current)) return;
+      const next = customSvgsRef.current.filter((vs) => vs.id !== sceneId);
+      saveImportedVectorScenes(next);
+      syncCustomSvgsRegistry(next);
+      const currentUser = userRef.current;
+      if (currentUser?.emailVerified && hasMergedForUidRef.current) {
+        void deleteCustomSvgInCloud(currentUser, sceneId).catch((err) => {
+          console.error('Custom SVG cloud delete failed:', err);
+        });
+      }
+      showToast('Removed imported SVG');
+    },
+    [showToast, syncCustomSvgsRegistry]
+  );
+
+  const handleExportCustomSvgs = useCallback(() => {
+    if (!isAdminUser(userRef.current)) return;
+    const list = customSvgsRef.current;
+    if (list.length === 0) {
+      showToast('No imported SVGs to export yet');
+      return;
+    }
+    exportCustomSvgsBackupJson(list);
+    showToast(`Exported ${list.length} SVG backup file`);
+  }, [showToast]);
+
+  const handlePublishSvgToGame = useCallback(
+    async (sceneId: SceneId) => {
+      const currentUser = userRef.current;
+      if (!isAdminUser(currentUser) || !currentUser) {
+        showToast('Sign in as studio admin (iaamfirst@gmail.com) to publish');
+        return;
+      }
+      const target =
+        customSvgsRef.current.find((vs) => vs.id === sceneId) ??
+        publishedSvgsRef.current.find((vs) => vs.id === sceneId);
+      if (!target) {
+        showToast('Could not locate SVG artwork to publish');
+        return;
+      }
+      setPublishingSvgIds((prev) => (prev.includes(sceneId) ? prev : [...prev, sceneId]));
+      try {
+        const res = await publishCatalogSvgToCloud(currentUser, target);
+        if (res.status === 'published') {
+          if (!publishedSvgsRef.current.some((s) => s.id === target.id)) {
+            publishedSvgsRef.current = [target, ...publishedSvgsRef.current];
+          }
+          rebuildVectorRegistry();
+          showToast(`"${target.title}" is now permanent for all players`);
+        } else {
+          showToast(res.message ?? 'Could not publish SVG right now');
+        }
+      } catch (err) {
+        console.error('Publish SVG failed:', err);
+        showToast(err instanceof Error ? err.message.slice(0, 120) : 'Could not publish SVG');
+      } finally {
+        setPublishingSvgIds((prev) => prev.filter((id) => id !== sceneId));
+      }
+    },
+    [rebuildVectorRegistry, showToast]
+  );
+
+  const handlePublishAllSvgsToGame = useCallback(async () => {
+    const currentUser = userRef.current;
+    if (!isAdminUser(currentUser) || !currentUser) {
+      showToast('Sign in as studio admin (iaamfirst@gmail.com) to publish');
+      return;
+    }
+    const pubIds = new Set(publishedSvgsRef.current.map((s) => s.id));
+    const pending = customSvgsRef.current.filter((s) => !pubIds.has(s.id));
+    if (pending.length === 0) {
+      showToast('All imported SVGs are already permanent in the game');
+      return;
+    }
+    const pendingIds = pending.map((s) => s.id);
+    setPublishingSvgIds((prev) => Array.from(new Set([...prev, ...pendingIds])));
+    let publishedCount = 0;
+    let oversizedCount = 0;
+    let lastErrorMsg: string | null = null;
+    const newlyPublished: typeof pending = [];
+    try {
+      for (const scene of pending) {
+        try {
+          const res = await publishCatalogSvgToCloud(currentUser, scene);
+          if (res.status === 'published') {
+            publishedCount += 1;
+            newlyPublished.push(scene);
+          } else if (res.status === 'oversized') {
+            oversizedCount += 1;
+            lastErrorMsg = res.message ?? null;
+          } else {
+            lastErrorMsg = res.message ?? 'Publish failed';
+          }
+        } catch (err) {
+          console.error('Batch publish SVG failed:', err);
+          lastErrorMsg = err instanceof Error ? err.message.slice(0, 120) : 'Publish failed';
+        }
+      }
+      if (newlyPublished.length > 0) {
+        publishedSvgsRef.current = [...newlyPublished, ...publishedSvgsRef.current];
+        rebuildVectorRegistry();
+      }
+      if (publishedCount > 0 && oversizedCount === 0 && !lastErrorMsg) {
+        showToast(`Published ${publishedCount} SVGs permanently to the game for everyone`);
+      } else if (publishedCount > 0) {
+        showToast(
+          `Published ${publishedCount}/${pending.length} SVGs${lastErrorMsg ? ` · ${lastErrorMsg}` : ''}`
+        );
+      } else {
+        showToast(lastErrorMsg ?? 'Could not publish SVGs right now');
+      }
+    } finally {
+      setPublishingSvgIds((prev) => prev.filter((id) => !pendingIds.includes(id)));
+    }
+  }, [rebuildVectorRegistry, showToast]);
+
+  const handleUnpublishSvgFromGame = useCallback(
+    async (sceneId: SceneId) => {
+      const currentUser = userRef.current;
+      if (!isAdminUser(currentUser) || !currentUser) return;
+      try {
+        await unpublishCatalogSvgFromCloud(currentUser, sceneId);
+        publishedSvgsRef.current = publishedSvgsRef.current.filter((s) => s.id !== sceneId);
+        rebuildVectorRegistry();
+        showToast('Removed from public game catalog');
+      } catch (err) {
+        console.error('Unpublish SVG failed:', err);
+        showToast('Could not remove SVG from catalog');
+      }
+    },
+    [rebuildVectorRegistry, showToast]
+  );
+
   const performCloudMerge = useCallback(
     async (firebaseUser: User, announce: boolean) => {
       setSyncStatus('syncing');
       try {
+        // 1. Pull cloud custom SVGs first and register them so progress merging includes them
+        let cloudSvgs: ReturnType<typeof loadImportedVectorScenes> = [];
+        try {
+          cloudSvgs = await loadCustomSvgsFromCloud(firebaseUser);
+        } catch (err) {
+          console.error('Could not load cloud custom SVGs:', err);
+        }
+        if (cloudSvgs.length > 0) {
+          const seen = new Set<string>();
+          const combined: ReturnType<typeof loadImportedVectorScenes> = [];
+          for (const item of [...customSvgsRef.current, ...cloudSvgs]) {
+            if (!seen.has(item.id)) {
+              seen.add(item.id);
+              combined.push(item);
+            }
+          }
+          saveImportedVectorScenes(combined);
+          syncCustomSvgsRegistry(combined);
+        }
+
+        // 2. Merge profile & scene progress (guarantees parent /users/{uid} doc exists before uploading SVGs)
         const { mergedState } = await loadAndMergeCloudState(firebaseUser, stateRef.current);
         stateRef.current = mergedState;
         setState(mergedState);
         saveStudioState(mergedState);
+
+        // 3. Auto-backup any local custom SVGs missing in Firestore permanently
+        let uploadedSvgs = 0;
+        let oversizedSvgs = 0;
+        if (customSvgsRef.current.length > 0 || cloudSvgs.length > 0) {
+          try {
+            const res = await mergeAndPushCustomSvgs(
+              firebaseUser,
+              customSvgsRef.current,
+              cloudSvgs
+            );
+            uploadedSvgs = res.uploadedCount;
+            oversizedSvgs = res.skippedOversizedCount;
+            saveImportedVectorScenes(res.mergedList);
+            syncCustomSvgsRegistry(res.mergedList);
+          } catch (err) {
+            console.error('Custom SVG cloud sync failed:', err);
+          }
+        }
+
         setSyncStatus('synced');
         setLastSavedLabel(`Synced ${formatClockTime(new Date())}`);
-        if (announce) {
+        if (uploadedSvgs > 0) {
+          showToast(
+            `Saved ${uploadedSvgs} custom ${uploadedSvgs === 1 ? 'SVG' : 'SVGs'} permanently to your account`
+          );
+        } else if (oversizedSvgs > 0) {
+          showToast(
+            `${oversizedSvgs} large ${oversizedSvgs === 1 ? 'SVG was' : 'SVGs were'} kept locally (over 850 KB cloud limit)`
+          );
+        } else if (announce) {
           showToast(`Synced with ${firebaseUser.email || 'Google account'}`);
         }
       } catch (err) {
@@ -141,26 +442,31 @@ function StudioApp() {
         }
       }
     },
-    [showToast]
+    [showToast, syncCustomSvgsRegistry]
   );
 
-  const refreshCatalog = useCallback(async (targetUser?: User | null) => {
-    try {
-      const includeDrafts = isAdminUser(targetUser ?? userRef.current);
-      const [tasks, scenesList] = await Promise.all([
-        fetchDailyTasksFromCloud(),
-        fetchCatalogScenesFromCloud(includeDrafts),
-      ]);
-      setDailyTasks(tasks);
-      setCatalogScenes(scenesList);
-      setDynamicCloudScenes(
-        scenesList.filter((s) => s.published || includeDrafts).map(catalogDocToSceneDef)
-      );
-      setCatalogVersion((v) => v + 1);
-    } catch (err) {
-      console.error('Could not load cloud catalog:', err);
-    }
-  }, []);
+  const refreshCatalog = useCallback(
+    async (targetUser?: User | null) => {
+      try {
+        const includeDrafts = isAdminUser(targetUser ?? userRef.current);
+        const [tasks, scenesList, catalogSvgs] = await Promise.all([
+          fetchDailyTasksFromCloud(),
+          fetchCatalogScenesFromCloud(includeDrafts),
+          fetchCatalogSvgsFromCloud(includeDrafts),
+        ]);
+        setDailyTasks(tasks);
+        setCatalogScenes(scenesList);
+        setDynamicCloudScenes(
+          scenesList.filter((s) => s.published || includeDrafts).map(catalogDocToSceneDef)
+        );
+        publishedSvgsRef.current = catalogSvgs;
+        rebuildVectorRegistry();
+      } catch (err) {
+        console.error('Could not load cloud catalog:', err);
+      }
+    },
+    [rebuildVectorRegistry]
+  );
 
   // Load public daily tasks + published cloud maps on startup
   useEffect(() => {
@@ -573,7 +879,19 @@ function StudioApp() {
 
         <main className="flex-1">
           {activeView === 'gallery' && (
-            <ThemeGalleryView state={state} onOpenScene={openSceneInStudio} />
+            <ThemeGalleryView
+              state={state}
+              onOpenScene={openSceneInStudio}
+              onImportSvgFiles={handleImportSvgFiles}
+              onDeleteCustomSvg={handleDeleteCustomSvg}
+              onExportCustomSvgs={handleExportCustomSvgs}
+              isAdmin={isAdminUser(user)}
+              publishedSvgIds={publishedSvgIds}
+              publishingSvgIds={publishingSvgIds}
+              onPublishSvg={handlePublishSvgToGame}
+              onPublishAllSvgs={handlePublishAllSvgsToGame}
+              onUnpublishSvg={handleUnpublishSvgFromGame}
+            />
           )}
 
           {activeView === 'adventure' && (

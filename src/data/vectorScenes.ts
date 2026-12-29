@@ -39,6 +39,8 @@ export interface VectorShape {
   keepInkWhenDone?: boolean;
   /** Optional SVG fill rule (evenodd used for traced shapes with interior cutouts/holes) */
   fillRule?: 'nonzero' | 'evenodd';
+  /** Optional SVG transform attribute preserved from imported Illustrator/Figma/Canva SVGs */
+  transform?: string;
 }
 
 export interface VectorDecorStroke {
@@ -47,6 +49,7 @@ export interface VectorDecorStroke {
   strokeColor?: string;
   opacity?: number;
   fill?: string;
+  transform?: string;
 }
 
 export interface PureVectorScene {
@@ -894,8 +897,22 @@ export const PURE_VECTOR_BY_ID = new Map<string, PureVectorScene>(
   PURE_VECTOR_SCENES.map((s) => [s.id, s])
 );
 
+let customVectorScenes: PureVectorScene[] = [];
+const customVectorById = new Map<string, PureVectorScene>();
+
+export function registerCustomVectorScenes(list: PureVectorScene[]): void {
+  customVectorScenes = list;
+  customVectorById.clear();
+  for (const s of list) customVectorById.set(s.id, s);
+}
+
+export function getCustomVectorScenes(): PureVectorScene[] {
+  return customVectorScenes;
+}
+
 export function getPureVectorScene(id?: string): PureVectorScene | undefined {
-  return id ? PURE_VECTOR_BY_ID.get(id) : undefined;
+  if (!id) return undefined;
+  return customVectorById.get(id) ?? PURE_VECTOR_BY_ID.get(id);
 }
 
 /**
@@ -939,15 +956,16 @@ export function renderVectorSceneToSvgString(
         : '#181410';
       const sw = painted ? (sh.keepInkWhenDone ? 1.5 : 0.7) : 1.75 * (sh.strokeScale ?? 1);
       const fr = sh.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
-      return `<path d="${esc(sh.d)}" fill="${esc(fill)}"${fr} stroke="${esc(stroke)}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>`;
+      const tr = sh.transform ? ` transform="${esc(sh.transform)}"` : '';
+      return `<path d="${esc(sh.d)}" fill="${esc(fill)}"${fr}${tr} stroke="${esc(stroke)}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"/>`;
     })
     .join('');
 
   const decorXml = scene.decorations
-    .map(
-      (dec) =>
-        `<path d="${esc(dec.d)}" fill="${esc(dec.fill ?? 'none')}" stroke="${esc(dec.strokeColor ?? '#181410')}" stroke-width="${dec.strokeWidth ?? 1.6}" stroke-opacity="${dec.opacity ?? 0.9}" stroke-linecap="round" stroke-linejoin="round"/>`
-    )
+    .map((dec) => {
+      const tr = dec.transform ? ` transform="${esc(dec.transform)}"` : '';
+      return `<path d="${esc(dec.d)}"${tr} fill="${esc(dec.fill ?? 'none')}" stroke="${esc(dec.strokeColor ?? '#181410')}" stroke-width="${dec.strokeWidth ?? 1.6}" stroke-opacity="${dec.opacity ?? 0.9}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    })
     .join('');
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}" width="${vw}" height="${vh}" shape-rendering="geometricPrecision"><defs>${gradXml}</defs><rect width="${vw}" height="${vh}" fill="#FAF6EE"/>${shapesXml}${decorXml}</svg>`;

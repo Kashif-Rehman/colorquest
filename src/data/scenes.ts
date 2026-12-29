@@ -1507,9 +1507,20 @@ export const MAP_DESIGN_IDS: SceneId[] = [
 ];
 
 let dynamicCloudScenes: SceneDef[] = [];
+let customVectorSceneDefs: SceneDef[] = [];
+let customVectorRegionCounts: Record<string, number> = {};
 
 export function setDynamicCloudScenes(list: SceneDef[]): void {
   dynamicCloudScenes = list;
+}
+
+export function setCustomVectorScenes(list: SceneDef[], regionCounts: Record<string, number>): void {
+  customVectorSceneDefs = list;
+  customVectorRegionCounts = regionCounts;
+}
+
+export function getCustomVectorSceneDefs(): SceneDef[] {
+  return customVectorSceneDefs;
 }
 
 export function getDynamicCloudScenes(): SceneDef[] {
@@ -1517,10 +1528,11 @@ export function getDynamicCloudScenes(): SceneDef[] {
 }
 
 export function getAllScenes(): SceneDef[] {
-  if (dynamicCloudScenes.length === 0) return SCENES;
+  if (dynamicCloudScenes.length === 0 && customVectorSceneDefs.length === 0) return SCENES;
   const builtInIds = new Set(SCENES.map((s) => s.id));
-  const extras = dynamicCloudScenes.filter((s) => !builtInIds.has(s.id));
-  return [...extras, ...SCENES];
+  const cloudExtras = dynamicCloudScenes.filter((s) => !builtInIds.has(s.id));
+  const customExtras = customVectorSceneDefs.filter((s) => !builtInIds.has(s.id));
+  return [...customExtras, ...cloudExtras, ...SCENES];
 }
 
 export function getAllPlayableScenes(): SceneDef[] {
@@ -1529,6 +1541,7 @@ export function getAllPlayableScenes(): SceneDef[] {
 
 export function getSceneById(id: SceneId): SceneDef {
   return (
+    customVectorSceneDefs.find((s) => s.id === id) ??
     dynamicCloudScenes.find((s) => s.id === id) ??
     DAILY_SCENES.find((s) => s.id === id) ??
     SCENES.find((s) => s.id === id) ??
@@ -1676,7 +1689,22 @@ export function computeCategoryUnlockMap(
 
   const result = new Map<SceneId, CategoryUnlockInfo>();
   for (const [, scenes] of byCategory.entries()) {
-    const ordered = sortScenesByDifficulty(scenes);
+    const customOnly = scenes.filter((s) => s.id.startsWith('vec-custom-'));
+    const regular = scenes.filter((s) => !s.id.startsWith('vec-custom-'));
+
+    // User-imported SVGs are always unlocked immediately!
+    for (const scene of customOnly) {
+      const stats = getResolvedSceneStats(scene, savedScenes[scene.id]);
+      result.set(scene.id, {
+        unlocked: true,
+        isComplete: stats.isComplete,
+        lockedBy: null,
+        orderInCategory: 1,
+        totalInCategory: customOnly.length,
+      });
+    }
+
+    const ordered = sortScenesByDifficulty(regular);
     for (let i = 0; i < ordered.length; i++) {
       const scene = ordered[i];
       const stats = getResolvedSceneStats(scene, savedScenes[scene.id]);
@@ -1715,7 +1743,11 @@ export function getSceneStats(scene: SceneDef, fills: Record<string, string>) {
 }
 
 export function getResolvedSceneStats(scene: SceneDef, saved?: SavedSceneState) {
-  const total = saved?.totalRegions || SCENE_ESTIMATED_REGIONS[scene.id] || scene.regions.length;
+  const total =
+    saved?.totalRegions ||
+    customVectorRegionCounts[scene.id] ||
+    SCENE_ESTIMATED_REGIONS[scene.id] ||
+    scene.regions.length;
   if (saved?.sampleFilled) {
     return { painted: total, total, pct: 100, isComplete: total > 0 };
   }

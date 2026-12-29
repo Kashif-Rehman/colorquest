@@ -108,6 +108,25 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidCustomSvg(data, userId, sceneId) {
+      return data.keys().hasAll([
+          'ownerId', 'sceneId', 'title', 'sceneJson',
+          'regionCount', 'colorCount', 'savedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'sceneId', 'title', 'sceneJson',
+          'regionCount', 'colorCount', 'savedAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && isValidShortId(data.sceneId) && data.sceneId == sceneId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.sceneJson is string && data.sceneJson.size() >= 2 && data.sceneJson.size() <= 850000
+        && data.regionCount is int && data.regionCount >= 1 && data.regionCount <= 20000
+        && data.colorCount is int && data.colorCount >= 1 && data.colorCount <= 60
+        && data.savedAt is string && data.savedAt.size() <= 40
+        && data.updatedAt is timestamp;
+    }
+
     function isValidDailyTask(data, dateKey) {
       return data.keys().hasAll([
           'dateKey', 'sceneId', 'title', 'description',
@@ -148,6 +167,27 @@ service cloud.firestore {
         && data.lineArtImage is string && data.lineArtImage.size() <= 600 && (data.lineArtImage.size() == 0 || data.lineArtImage.matches('^https://.+'))
         && data.extractInkFromPreview is bool
         && data.preferredPalette is string && data.preferredPalette.size() <= 64
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogSvg(data, sceneId) {
+      return data.keys().hasAll([
+          'sceneId', 'title', 'sceneJson',
+          'regionCount', 'colorCount', 'published',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sceneId', 'title', 'sceneJson',
+          'regionCount', 'colorCount', 'published',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.sceneId) && data.sceneId == sceneId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.sceneJson is string && data.sceneJson.size() >= 2 && data.sceneJson.size() <= 850000
+        && data.regionCount is int && data.regionCount >= 1 && data.regionCount <= 20000
+        && data.colorCount is int && data.colorCount >= 1 && data.colorCount <= 60
         && data.published is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -210,6 +250,40 @@ service cloud.firestore {
           && isValidShortId(sceneId)
           && isVerifiedOwner(userId);
       }
+
+      // Owner-only imported custom SVG artworks synced permanently across devices
+      match /customSvgs/{sceneId} {
+        allow get: if isValidId(userId) && isValidShortId(sceneId) && isOwner(userId);
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid
+          && request.query.limit != null
+          && request.query.limit <= 100;
+
+        allow create: if isValidId(userId)
+          && isValidShortId(sceneId)
+          && isVerifiedOwner(userId)
+          && isValidCustomSvg(incoming(), userId, sceneId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId)
+          && isValidShortId(sceneId)
+          && isVerifiedOwner(userId)
+          && isValidCustomSvg(incoming(), userId, sceneId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().sceneId == existing().sceneId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'sceneJson', 'regionCount', 'colorCount', 'savedAt', 'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow delete: if isValidId(userId)
+          && isValidShortId(sceneId)
+          && isVerifiedOwner(userId);
+      }
     }
 
     // Public non-PII daily task schedule; bounded list queries only, verified admin writes only
@@ -239,9 +313,9 @@ service cloud.firestore {
 
     // Public published cloud maps catalog; verified admin manages drafts and publishing
     match /catalogScenes/{sceneId} {
-      allow get: if isValidShortId(sceneId) && (resource.data.published == true || isAdmin());
+      allow get: if isValidShortId(sceneId) && (isAdmin() || (resource != null && resource.data.published == true));
 
-      allow list: if resource.data.published == true || isAdmin();
+      allow list: if isAdmin() || resource.data.published == true;
 
       allow create: if isValidShortId(sceneId)
         && isAdmin()
@@ -259,6 +333,33 @@ service cloud.firestore {
           'title', 'category', 'difficulty', 'letterRange', 'description',
           'previewImage', 'lineArtImage', 'extractInkFromPreview', 'preferredPalette',
           'published', 'updatedAt'
+        ]);
+
+      allow delete: if isValidShortId(sceneId) && isAdmin();
+    }
+
+    // Public permanent pure-vector SVG artworks; verified admin publishes and manages entries
+    match /catalogSvgs/{sceneId} {
+      allow get: if isValidShortId(sceneId) && (isAdmin() || (resource != null && resource.data.published == true));
+
+      allow list: if (isAdmin() || resource.data.published == true)
+        && request.query.limit != null
+        && request.query.limit <= 100;
+
+      allow create: if isValidShortId(sceneId)
+        && isAdmin()
+        && isValidCatalogSvg(incoming(), sceneId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidShortId(sceneId)
+        && isAdmin()
+        && isValidCatalogSvg(incoming(), sceneId)
+        && incoming().sceneId == existing().sceneId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'sceneJson', 'regionCount', 'colorCount', 'published', 'updatedAt'
         ]);
 
       allow delete: if isValidShortId(sceneId) && isAdmin();

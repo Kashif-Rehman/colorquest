@@ -41,6 +41,22 @@
       },
       "required": ["ownerId", "sceneId", "completedRegionIds", "totalRegions", "sampleFilled", "savedAt", "updatedAt"]
     },
+    "CustomSvgSave": {
+      "title": "CustomSvgSave",
+      "description": "User-imported custom SVG artwork stored permanently in the user's private Google account subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sceneId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sceneJson": { "type": "string", "minLength": 2, "maxLength": 850000 },
+        "regionCount": { "type": "integer" },
+        "colorCount": { "type": "integer" },
+        "savedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "sceneId", "title", "sceneJson", "regionCount", "colorCount", "savedAt", "updatedAt"]
+    },
     "DailyTask": {
       "title": "DailyTask",
       "description": "Public scheduled daily painting task managed solely by the verified studio admin.",
@@ -84,6 +100,22 @@
         "previewImage", "lineArtImage", "extractInkFromPreview", "preferredPalette",
         "published", "createdAt", "updatedAt"
       ]
+    },
+    "CatalogSvg": {
+      "title": "CatalogSvg",
+      "description": "Permanent pure-vector SVG artwork published by the verified admin to be playable by all users across all devices.",
+      "type": "object",
+      "properties": {
+        "sceneId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sceneJson": { "type": "string", "minLength": 2, "maxLength": 850000 },
+        "regionCount": { "type": "integer" },
+        "colorCount": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sceneId", "title", "sceneJson", "regionCount", "colorCount", "published", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -95,6 +127,10 @@
       "schema": { "$ref": "#/entities/SceneCloudSave" },
       "description": "Owner-only subcollection storing compact progress per started coloring scene."
     },
+    "/users/{userId}/customSvgs/{sceneId}": {
+      "schema": { "$ref": "#/entities/CustomSvgSave" },
+      "description": "Owner-only subcollection storing user-imported SVG artworks synced permanently across sessions and devices."
+    },
     "/dailyTasks/{dateKey}": {
       "schema": { "$ref": "#/entities/DailyTask" },
       "description": "Public daily painting task schedule keyed by YYYY-MM-DD; admin-only writes."
@@ -102,6 +138,10 @@
     "/catalogScenes/{sceneId}": {
       "schema": { "$ref": "#/entities/CatalogScene" },
       "description": "Cloud-published canvases merged live into the gallery; public read for published entries, admin-only writes."
+    },
+    "/catalogSvgs/{sceneId}": {
+      "schema": { "$ref": "#/entities/CatalogSvg" },
+      "description": "Permanent pure-vector SVG artworks published by the verified admin; public read for published entries, admin-only writes."
     }
   }
 }

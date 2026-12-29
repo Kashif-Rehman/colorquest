@@ -129,6 +129,7 @@ export const PureVectorCanvas = forwardRef<IllustratedCanvasHandle, PureVectorCa
     const completedSet = useMemo(() => new Set(completedIds), [completedIds]);
     const vecW = vectorScene.width ?? VECTOR_W;
     const vecH = vectorScene.height ?? VECTOR_H;
+    const coordScale = Math.max(vecW, vecH) / 1200;
     const isAllComplete =
       sampleFilled ||
       (vectorScene.shapes.length > 0 && completedSet.size >= vectorScene.shapes.length);
@@ -490,9 +491,9 @@ export const PureVectorCanvas = forwardRef<IllustratedCanvasHandle, PureVectorCa
           : lum > 180
             ? 'rgba(84, 76, 68, 0.65)'
             : `rgba(${sr}, ${sg}, ${sb}, 0.72)`,
-        spacing: Math.max(3, (hintActive ? 10 : 12) / Math.pow(zoom, 0.42)),
+        spacing: Math.max(0.5 * coordScale, ((hintActive ? 10 : 12) * coordScale) / Math.pow(zoom, 0.42)),
       };
-    }, [activeLetter, showColorGuide, sampleFilled, activeTool, effectivePalette, hintActive, zoom]);
+    }, [activeLetter, showColorGuide, sampleFilled, activeTool, effectivePalette, hintActive, zoom, coordScale]);
 
     const cursorClass = isPanning
       ? 'cursor-grabbing'
@@ -637,6 +638,7 @@ export const PureVectorCanvas = forwardRef<IllustratedCanvasHandle, PureVectorCa
                     d={sh.d}
                     fill={fill}
                     fillRule={sh.fillRule ?? 'nonzero'}
+                    transform={sh.transform}
                     stroke={stroke}
                     strokeWidth={sw}
                     strokeLinejoin="round"
@@ -652,6 +654,7 @@ export const PureVectorCanvas = forwardRef<IllustratedCanvasHandle, PureVectorCa
                 <path
                   key={idx}
                   d={dec.d}
+                  transform={dec.transform}
                   fill={dec.fill ?? 'none'}
                   stroke={dec.strokeColor ?? '#181410'}
                   strokeWidth={dec.strokeWidth ?? 1.5}
@@ -670,14 +673,15 @@ export const PureVectorCanvas = forwardRef<IllustratedCanvasHandle, PureVectorCa
                 vectorScene.shapes.map((sh) => {
                   if (completedSet.has(sh.id)) return null;
                   const isActive = activeLetter !== null && sh.letter === activeLetter;
-                  // Keep ultra-fine facets calm at 1x zoom; reveal them smoothly as user zooms in
-                  if (!isActive && sh.labelSize * zoom < 6.4) return null;
-                  if (isActive && sh.labelSize * zoom < 4.2) return null;
+                  // Normalize against viewBox scale so tiny (24x24) and huge (4000x3000) SVGs all show numbers crisply
+                  const normLabel = sh.labelSize / coordScale;
+                  if (!isActive && normLabel * zoom < 5.6) return null;
+                  if (isActive && normLabel * zoom < 3.4) return null;
                   const fontSize = Math.max(
-                    2.6,
+                    2.6 * coordScale,
                     sh.labelSize * zoomFontScale * (isActive ? 1.16 : 1)
                   );
-                  const strokeW = Math.max(0.5, fontSize * 0.3);
+                  const strokeW = Math.max(0.25 * coordScale, fontSize * 0.28);
                   const activeSwatchHex = isActive
                     ? getSwatchForLetter(effectivePalette, sh.letter).hex
                     : '#C24D2C';
@@ -687,10 +691,10 @@ export const PureVectorCanvas = forwardRef<IllustratedCanvasHandle, PureVectorCa
                         <circle
                           cx={sh.labelX}
                           cy={sh.labelY}
-                          r={Math.max(fontSize * 0.98, 6.4 / Math.pow(zoom, 0.38))}
+                          r={Math.max(fontSize * 0.98, (6.4 * coordScale) / Math.pow(zoom, 0.38))}
                           fill="rgba(255, 248, 224, 0.95)"
                           stroke={activeSwatchHex}
-                          strokeWidth={Math.max(0.8, 2.0 / Math.pow(zoom, 0.45))}
+                          strokeWidth={Math.max(0.25 * coordScale, (2.0 * coordScale) / Math.pow(zoom, 0.45))}
                         />
                       )}
                       <text
