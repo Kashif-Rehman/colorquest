@@ -8,6 +8,8 @@ import { SceneSvg } from './SceneSvg';
 interface MapDesignsViewProps {
   state: PersistedStudioState;
   onOpenScene: (id: SceneId) => void;
+  hiddenSceneIds?: string[];
+  isAdmin?: boolean;
 }
 
 type MapFilter = 'all' | 'unstarted' | 'in-progress' | 'islands';
@@ -20,10 +22,18 @@ const DIFFICULTY_BADGE: Record<NonNullable<SceneDef['difficulty']>, string> = {
   Master: 'bg-primary text-on-primary',
 };
 
-export function MapDesignsView({ state, onOpenScene }: MapDesignsViewProps) {
+export function MapDesignsView({
+  state,
+  onOpenScene,
+  hiddenSceneIds = [],
+  isAdmin = false,
+}: MapDesignsViewProps) {
   const [filter, setFilter] = useState<MapFilter>('all');
 
-  const mapScenes = MAP_DESIGN_IDS.map((id) => getSceneById(id));
+  const hiddenSet = new Set(hiddenSceneIds);
+  const mapScenes = MAP_DESIGN_IDS
+    .filter((id) => isAdmin || !hiddenSet.has(id))
+    .map((id) => getSceneById(id));
   const mapEntries = mapScenes.map((scene, idx) => {
     const saved = state.scenes[scene.id];
     const fills = saved?.fills ?? {};

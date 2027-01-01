@@ -57,6 +57,13 @@ service cloud.firestore {
       ];
     }
 
+    function isValidSvgCategory(cat) {
+      return cat in [
+        'vector', 'adventure', 'map', 'nature', 'food', 'interior', 'culture', 'animals',
+        'festives', 'space', 'fantasy', 'travel', 'botanical', 'ocean', 'neon', 'architecture'
+      ];
+    }
+
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll([
           'ownerId', 'displayName', 'email',
@@ -115,7 +122,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'sceneId', 'title', 'sceneJson',
-          'regionCount', 'colorCount', 'savedAt', 'updatedAt'
+          'regionCount', 'colorCount', 'savedAt', 'category', 'updatedAt'
         ])
         && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
         && isValidShortId(data.sceneId) && data.sceneId == sceneId
@@ -124,6 +131,7 @@ service cloud.firestore {
         && data.regionCount is int && data.regionCount >= 1 && data.regionCount <= 20000
         && data.colorCount is int && data.colorCount >= 1 && data.colorCount <= 60
         && data.savedAt is string && data.savedAt.size() <= 40
+        && (!('category' in data) || isValidSvgCategory(data.category))
         && data.updatedAt is timestamp;
     }
 
@@ -180,7 +188,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'sceneId', 'title', 'sceneJson',
-          'regionCount', 'colorCount', 'published',
+          'regionCount', 'colorCount', 'published', 'category',
           'createdAt', 'updatedAt'
         ])
         && isValidShortId(data.sceneId) && data.sceneId == sceneId
@@ -189,7 +197,17 @@ service cloud.firestore {
         && data.regionCount is int && data.regionCount >= 1 && data.regionCount <= 20000
         && data.colorCount is int && data.colorCount >= 1 && data.colorCount <= 60
         && data.published is bool
+        && (!('category' in data) || isValidSvgCategory(data.category))
         && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGalleryConfig(data) {
+      return data.keys().hasAll(['hiddenSceneIds', 'updatedAt'])
+        && data.keys().hasOnly(['hiddenSceneIds', 'updatedAt'])
+        && data.hiddenSceneIds is list
+        && data.hiddenSceneIds.size() <= 500
+        && (data.hiddenSceneIds.size() == 0 || data.hiddenSceneIds[0] is string)
         && data.updatedAt is timestamp;
     }
 
@@ -276,7 +294,7 @@ service cloud.firestore {
           && incoming().sceneId == existing().sceneId
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'title', 'sceneJson', 'regionCount', 'colorCount', 'savedAt', 'updatedAt'
+            'title', 'sceneJson', 'regionCount', 'colorCount', 'savedAt', 'category', 'updatedAt'
           ])
           && exists(/databases/$(database)/documents/users/$(userId));
 
@@ -359,10 +377,30 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'title', 'sceneJson', 'regionCount', 'colorCount', 'published', 'updatedAt'
+          'title', 'sceneJson', 'regionCount', 'colorCount', 'published', 'category', 'updatedAt'
         ]);
 
       allow delete: if isValidShortId(sceneId) && isAdmin();
+    }
+
+    // Public gallery visibility config (hidden scene IDs); verified admin writes only
+    match /appConfig/{configId} {
+      allow get: if configId == 'gallery';
+
+      allow list: if false;
+
+      allow create: if configId == 'gallery'
+        && isAdmin()
+        && isValidGalleryConfig(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if configId == 'gallery'
+        && isAdmin()
+        && isValidGalleryConfig(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['hiddenSceneIds', 'updatedAt']);
+
+      allow delete: if false;
     }
   }
 }

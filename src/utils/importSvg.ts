@@ -1,4 +1,11 @@
-import { LetterCode, PaletteDef, SceneDef, SceneDifficulty, SwatchDef } from '../types';
+import {
+  LetterCode,
+  PaletteDef,
+  SceneCategory,
+  SceneDef,
+  SceneDifficulty,
+  SwatchDef,
+} from '../types';
 import { indexToLetter } from '../data/palettes';
 import type {
   PureVectorScene,
@@ -6,6 +13,42 @@ import type {
   VectorGradientDef,
   VectorShape,
 } from '../data/vectorScenes';
+
+export const SELECTABLE_SVG_CATEGORIES: Array<{ id: SceneCategory; label: string }> = [
+  { id: 'vector', label: 'Vector HD' },
+  { id: 'adventure', label: 'Adventure' },
+  { id: 'map', label: 'Maps' },
+  { id: 'nature', label: 'Nature' },
+  { id: 'food', label: 'Food' },
+  { id: 'interior', label: 'Interior' },
+  { id: 'culture', label: 'Culture' },
+  { id: 'animals', label: 'Animals' },
+  { id: 'festives', label: 'Festives' },
+  { id: 'space', label: 'Space' },
+  { id: 'fantasy', label: 'Fantasy' },
+  { id: 'travel', label: 'Travel' },
+  { id: 'botanical', label: 'Botanical' },
+  { id: 'ocean', label: 'Ocean' },
+  { id: 'neon', label: 'Neon' },
+  { id: 'architecture', label: 'Architecture' },
+];
+
+const SELECTABLE_SVG_CATEGORY_SET = new Set<SceneCategory>(
+  SELECTABLE_SVG_CATEGORIES.map((c) => c.id)
+);
+
+const SVG_CATEGORY_LABEL_MAP = new Map<SceneCategory, string>(
+  SELECTABLE_SVG_CATEGORIES.map((c) => [c.id, c.label])
+);
+
+export function isSelectableSvgCategory(value: unknown): value is SceneCategory {
+  return typeof value === 'string' && SELECTABLE_SVG_CATEGORY_SET.has(value as SceneCategory);
+}
+
+export function getSvgCategoryLabel(category?: SceneCategory): string {
+  if (!category) return 'Vector HD';
+  return SVG_CATEGORY_LABEL_MAP.get(category) || 'Vector HD';
+}
 
 const STORAGE_KEY = 'colorquest_imported_svgs_v1';
 const MAX_SWATCHES = 60;
@@ -728,9 +771,41 @@ export function normalizeCustomVectorScene(vs: PureVectorScene): PureVectorScene
     };
   });
 
-  // 5. Remap every shape cleanly to sequential IDs & numbered swatch letters
-  const shapes: VectorShape[] = vs.shapes.map((sh, i) => {
-    const newSwIdx = oldToNewIdx.get(shapeOldIdx[i]) ?? 0;
+  // 5. Deduplicate exact stacked duplicate shapes (same path + transform + fill) and move full-canvas backdrop rects to back
+  const seenKeys = new Set<string>();
+  const dedupedRaw: Array<{ sh: VectorShape; oldIdx: number }> = [];
+  for (let i = 0; i < vs.shapes.length; i++) {
+    const sh = vs.shapes[i];
+    const normD = sh.d.replace(/\s+/g, ' ').trim();
+    const tr = (sh.transform ?? '').trim();
+    const fillKey = sh.fill && sh.fill.startsWith('url(') ? sh.fill : String(shapeOldIdx[i]);
+    const key = `${normD}|${tr}|${fillKey}`;
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    dedupedRaw.push({ sh, oldIdx: shapeOldIdx[i] });
+  }
+
+  // Move any exact full-canvas solid rectangle backdrop sitting at index > 0 cleanly to the very back
+  const isFullBackdrop = (d: string): boolean => {
+    const m = d.replace(/\s+/g, ' ').trim().match(
+      /^M\s*0\s*0\s*H\s*([\d.]+)\s*V\s*([\d.]+)\s*H\s*0\s*Z$/i
+    );
+    if (!m) return false;
+    const w = parseFloat(m[1]);
+    const h = parseFloat(m[2]);
+    return w >= vbW * 0.92 && h >= vbH * 0.92;
+  };
+  const backdrops: typeof dedupedRaw = [];
+  const foreground: typeof dedupedRaw = [];
+  for (const item of dedupedRaw) {
+    if (!item.sh.transform && isFullBackdrop(item.sh.d)) backdrops.push(item);
+    else foreground.push(item);
+  }
+  const orderedRaw = [...backdrops, ...foreground];
+
+  // 6. Remap every shape cleanly to sequential IDs & numbered swatch letters
+  const shapes: VectorShape[] = orderedRaw.map(({ sh, oldIdx }, i) => {
+    const newSwIdx = oldToNewIdx.get(oldIdx) ?? 0;
     const sw = finalSwatches[newSwIdx] ?? finalSwatches[0];
     const safeLabelSize =
       Number.isFinite(sh.labelSize) && sh.labelSize > 0
@@ -749,6 +824,7 @@ export function normalizeCustomVectorScene(vs: PureVectorScene): PureVectorScene
   });
 
   const safeTitle = (vs.title || 'Custom SVG Artwork').trim().slice(0, 80);
+  const safeCategory: SceneCategory = isSelectableSvgCategory(vs.category) ? vs.category : 'vector';
   const palette: PaletteDef = {
     id: 'terracotta-teal',
     name: `${safeTitle} SVG`,
@@ -762,9 +838,10 @@ export function normalizeCustomVectorScene(vs: PureVectorScene): PureVectorScene
     id: sanitizeCustomSceneId(vs.id),
     title: safeTitle,
     shortTitle: (vs.shortTitle || safeTitle).slice(0, 22),
-    subtitle: `Imported SVG artwork · ${shapes.length} vector regions`,
-    description: `Custom uploaded SVG drawing with ${shapes.length} crisp zero-blur regions and ${finalSwatches.length} numbered colors.`,
+    subtitle: `Vector HD artwork · ${shapes.length} vector regions`,
+    description: `Crisp zero-blur vector artwork with ${shapes.length} regions and ${finalSwatches.length} numbered colors.`,
     difficulty: difficultyFromCount(shapes.length),
+    category: safeCategory,
     width: vbW,
     height: vbH,
     shapes,
@@ -772,14 +849,20 @@ export function normalizeCustomVectorScene(vs: PureVectorScene): PureVectorScene
   };
 }
 
-export function vectorSceneToSceneDef(vs: PureVectorScene, index = 0): SceneDef {
+export function vectorSceneToSceneDef(
+  vs: PureVectorScene,
+  index = 0,
+  isPublished = false
+): SceneDef {
+  const category: SceneCategory = isSelectableSvgCategory(vs.category) ? vs.category : 'vector';
+  const categoryLabel = isPublished ? getSvgCategoryLabel(category) : 'My SVG';
   return {
     id: vs.id,
     title: vs.title,
     shortTitle: vs.shortTitle,
     subtitle: vs.subtitle,
-    category: 'vector',
-    categoryLabel: 'My SVG',
+    category,
+    categoryLabel,
     letterRange: `1–${vs.palette.swatches.length}`,
     viewBox: `0 0 ${vs.width ?? 1200} ${vs.height ?? 750}`,
     vectorSceneId: vs.id,

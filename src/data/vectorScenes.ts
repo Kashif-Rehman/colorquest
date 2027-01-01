@@ -1,4 +1,4 @@
-import { LetterCode, PaletteDef, SwatchDef } from '../types';
+import { LetterCode, PaletteDef, SceneCategory, SwatchDef } from '../types';
 import { indexToLetter } from './palettes';
 import { PURE_VECTOR_HARD_SCENES } from './vectorHardScenes';
 
@@ -66,6 +66,8 @@ export interface PureVectorScene {
   /** Optional native SVG viewBox dimensions (defaults to VECTOR_W x VECTOR_H) */
   width?: number;
   height?: number;
+  /** Optional target gallery category chosen by the admin (defaults to 'vector') */
+  category?: SceneCategory;
   /** Dedicated authored palette matched 100% to every region's exact swatch */
   palette: PaletteDef;
 }

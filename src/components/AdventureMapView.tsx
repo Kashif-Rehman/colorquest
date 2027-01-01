@@ -7,6 +7,8 @@ import { Icon } from './Icon';
 interface AdventureMapViewProps {
   state: PersistedStudioState;
   onOpenScene: (id: SceneId) => void;
+  hiddenSceneIds?: string[];
+  isAdmin?: boolean;
 }
 
 interface ChapterProgress {
@@ -45,11 +47,23 @@ function buildSegmentPath(a: AdventureChapter, b: AdventureChapter): string {
   return `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
 }
 
-export function AdventureMapView({ state, onOpenScene }: AdventureMapViewProps) {
+export function AdventureMapView({
+  state,
+  onOpenScene,
+  hiddenSceneIds = [],
+  isAdmin = false,
+}: AdventureMapViewProps) {
+  const visibleChapters = useMemo(() => {
+    if (isAdmin || hiddenSceneIds.length === 0) return ADVENTURE_CHAPTERS;
+    const hiddenSet = new Set(hiddenSceneIds);
+    const filtered = ADVENTURE_CHAPTERS.filter((ch) => !hiddenSet.has(ch.sceneId));
+    return filtered.length > 0 ? filtered : ADVENTURE_CHAPTERS;
+  }, [isAdmin, hiddenSceneIds]);
+
   const entries = useMemo<ChapterProgress[]>(() => {
     const out: ChapterProgress[] = [];
-    for (let i = 0; i < ADVENTURE_CHAPTERS.length; i++) {
-      const ch = ADVENTURE_CHAPTERS[i];
+    for (let i = 0; i < visibleChapters.length; i++) {
+      const ch = visibleChapters[i];
       const scene = getSceneById(ch.sceneId);
       const stats = getResolvedSceneStats(scene, state.scenes[ch.sceneId]);
       const prevComplete = i === 0 ? true : out[i - 1].isComplete;
@@ -60,12 +74,12 @@ export function AdventureMapView({ state, onOpenScene }: AdventureMapViewProps) 
         painted: stats.painted,
         total: stats.total,
         pct: stats.pct,
-        lockedByChapter: prevComplete ? null : ADVENTURE_CHAPTERS[i - 1],
+        lockedByChapter: prevComplete ? null : visibleChapters[i - 1],
         previewImage: scene.previewImage,
       });
     }
     return out;
-  }, [state.scenes]);
+  }, [state.scenes, visibleChapters]);
 
   const completedCount = entries.filter((e) => e.isComplete).length;
   const allComplete = completedCount === entries.length;
@@ -76,7 +90,7 @@ export function AdventureMapView({ state, onOpenScene }: AdventureMapViewProps) 
   const selected =
     entries.find((e) => e.chapter.chapter === selectedNum) ?? currentActiveEntry;
 
-  const fullPathD = useMemo(() => buildRoutePath(ADVENTURE_CHAPTERS), []);
+  const fullPathD = useMemo(() => buildRoutePath(visibleChapters), [visibleChapters]);
 
   const overallPct = Math.round((completedCount / entries.length) * 100);
 

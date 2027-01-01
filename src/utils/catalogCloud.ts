@@ -272,3 +272,85 @@ export async function deleteCatalogSceneFromCloud(user: User, sceneId: string): 
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+const HIDDEN_SCENES_CACHE_KEY = 'colorquest_hidden_scene_ids_v1';
+const MAX_HIDDEN_SCENES = 500;
+
+export function loadCachedHiddenSceneIds(): string[] {
+  try {
+    const raw = window.localStorage.getItem(HIDDEN_SCENES_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((id): id is string => typeof id === 'string' && SAFE_ID_RE.test(id))
+      .slice(0, MAX_HIDDEN_SCENES);
+  } catch {
+    return [];
+  }
+}
+
+export function saveCachedHiddenSceneIds(ids: string[]): void {
+  try {
+    window.localStorage.setItem(HIDDEN_SCENES_CACHE_KEY, JSON.stringify(ids.slice(0, MAX_HIDDEN_SCENES)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export async function fetchHiddenSceneIdsFromCloud(): Promise<string[]> {
+  const path = 'appConfig/gallery';
+  try {
+    const snap = await getDoc(doc(db, 'appConfig', 'gallery'));
+    if (!snap.exists()) return [];
+    const data = snap.data();
+    if (!Array.isArray(data.hiddenSceneIds)) return [];
+    const clean = Array.from(
+      new Set(
+        data.hiddenSceneIds
+          .filter((id): id is string => typeof id === 'string' && SAFE_ID_RE.test(id) && id.length <= 64)
+          .slice(0, MAX_HIDDEN_SCENES)
+      )
+    );
+    saveCachedHiddenSceneIds(clean);
+    return clean;
+  } catch (error) {
+    console.warn('Could not fetch hidden scene config:', path, error);
+    return loadCachedHiddenSceneIds();
+  }
+}
+
+export async function saveHiddenSceneIdsToCloud(
+  user: User,
+  rawIds: string[]
+): Promise<boolean> {
+  if (!isAdminUser(user)) return false;
+  const cleanIds = Array.from(
+    new Set(
+      rawIds
+        .filter((id) => typeof id === 'string' && SAFE_ID_RE.test(id) && id.length <= 64)
+        .slice(0, MAX_HIDDEN_SCENES)
+    )
+  );
+  const path = 'appConfig/gallery';
+  const ref = doc(db, 'appConfig', 'gallery');
+  try {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      await setDoc(ref, {
+        hiddenSceneIds: cleanIds,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(ref, {
+        hiddenSceneIds: cleanIds,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    saveCachedHiddenSceneIds(cleanIds);
+    return true;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+    return false;
+  }
+}

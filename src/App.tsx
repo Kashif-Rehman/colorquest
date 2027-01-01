@@ -11,6 +11,7 @@ import {
   DailyTaskDoc,
   PaletteId,
   PersistedStudioState,
+  SceneCategory,
   SceneId,
   StudioPreferences,
 } from './types';
@@ -28,6 +29,7 @@ import {
 import { registerCustomVectorScenes } from './data/vectorScenes';
 import {
   exportCustomSvgsBackupJson,
+  getSvgCategoryLabel,
   loadImportedVectorScenes,
   parseSvgToPureVectorScene,
   saveImportedVectorScenes,
@@ -41,13 +43,18 @@ import {
   publishCatalogSvgToCloud,
   syncCustomSvgToCloud,
   unpublishCatalogSvgFromCloud,
+  updateCatalogSvgCategoryToCloud,
 } from './utils/customSvgCloud';
 import { evaluateBadges } from './data/badges';
 import {
   catalogDocToSceneDef,
   fetchCatalogScenesFromCloud,
   fetchDailyTasksFromCloud,
+  fetchHiddenSceneIdsFromCloud,
   isAdminUser,
+  loadCachedHiddenSceneIds,
+  saveCachedHiddenSceneIds,
+  saveHiddenSceneIdsToCloud,
 } from './utils/catalogCloud';
 import {
   getCurrentDailyDayNumber,
@@ -111,22 +118,24 @@ function StudioApp() {
   const publishedSvgsRef = useRef<ReturnType<typeof loadImportedVectorScenes>>([]);
   const [publishedSvgIds, setPublishedSvgIds] = useState<string[]>([]);
   const [publishingSvgIds, setPublishingSvgIds] = useState<string[]>([]);
+  const [hiddenSceneIds, setHiddenSceneIds] = useState<string[]>(() => loadCachedHiddenSceneIds());
+  const hiddenSceneIdsRef = useRef<string[]>(hiddenSceneIds);
+  useEffect(() => {
+    hiddenSceneIdsRef.current = hiddenSceneIds;
+  }, [hiddenSceneIds]);
 
   const rebuildVectorRegistry = useCallback(() => {
     const pubIds = new Set(publishedSvgsRef.current.map((s) => s.id));
     const seen = new Set<string>();
     const combined: ReturnType<typeof loadImportedVectorScenes> = [];
-    for (const s of [...customSvgsRef.current, ...publishedSvgsRef.current]) {
+    for (const s of [...publishedSvgsRef.current, ...customSvgsRef.current]) {
       if (!seen.has(s.id)) {
         seen.add(s.id);
         combined.push(s);
       }
     }
     registerCustomVectorScenes(combined);
-    const defs = combined.map((vs, idx) => {
-      const def = vectorSceneToSceneDef(vs, idx);
-      return pubIds.has(vs.id) ? { ...def, categoryLabel: 'Vector HD' } : def;
-    });
+    const defs = combined.map((vs, idx) => vectorSceneToSceneDef(vs, idx, pubIds.has(vs.id)));
     const counts = Object.fromEntries(combined.map((vs) => [vs.id, vs.shapes.length]));
     setCustomVectorScenes(defs, counts);
     setPublishedSvgIds(Array.from(pubIds));
@@ -266,7 +275,7 @@ function StudioApp() {
   }, [showToast]);
 
   const handlePublishSvgToGame = useCallback(
-    async (sceneId: SceneId) => {
+    async (sceneId: SceneId, targetCategory?: SceneCategory) => {
       const currentUser = userRef.current;
       if (!isAdminUser(currentUser) || !currentUser) {
         showToast('Sign in as studio admin (iaamfirst@gmail.com) to publish');
@@ -279,15 +288,36 @@ function StudioApp() {
         showToast('Could not locate SVG artwork to publish');
         return;
       }
+      const chosenCategory = targetCategory ?? target.category ?? 'vector';
+      const updatedTarget = { ...target, category: chosenCategory };
       setPublishingSvgIds((prev) => (prev.includes(sceneId) ? prev : [...prev, sceneId]));
       try {
-        const res = await publishCatalogSvgToCloud(currentUser, target);
+        const res = await publishCatalogSvgToCloud(currentUser, updatedTarget, chosenCategory);
         if (res.status === 'published') {
-          if (!publishedSvgsRef.current.some((s) => s.id === target.id)) {
-            publishedSvgsRef.current = [target, ...publishedSvgsRef.current];
+          if (publishedSvgsRef.current.some((s) => s.id === target.id)) {
+            publishedSvgsRef.current = publishedSvgsRef.current.map((s) =>
+              s.id === target.id ? updatedTarget : s
+            );
+          } else {
+            publishedSvgsRef.current = [updatedTarget, ...publishedSvgsRef.current];
+          }
+          if (customSvgsRef.current.some((s) => s.id === target.id)) {
+            const nextCustom = customSvgsRef.current.map((s) =>
+              s.id === target.id ? updatedTarget : s
+            );
+            customSvgsRef.current = nextCustom;
+            saveImportedVectorScenes(nextCustom);
           }
           rebuildVectorRegistry();
-          showToast(`"${target.title}" is now permanent for all players`);
+          const sizeNote =
+            res.sizeKb && res.savedPct && res.savedPct > 0
+              ? ` · ${res.sizeKb} KB (${res.savedPct}% smaller)`
+              : res.sizeKb
+                ? ` · ${res.sizeKb} KB`
+                : '';
+          showToast(
+            `Published "${target.title}" to ${getSvgCategoryLabel(chosenCategory)}${sizeNote}`
+          );
         } else {
           showToast(res.message ?? 'Could not publish SVG right now');
         }
@@ -317,14 +347,16 @@ function StudioApp() {
     setPublishingSvgIds((prev) => Array.from(new Set([...prev, ...pendingIds])));
     let publishedCount = 0;
     let oversizedCount = 0;
+    let totalKb = 0;
     let lastErrorMsg: string | null = null;
     const newlyPublished: typeof pending = [];
     try {
       for (const scene of pending) {
         try {
-          const res = await publishCatalogSvgToCloud(currentUser, scene);
+          const res = await publishCatalogSvgToCloud(currentUser, scene, scene.category ?? 'vector');
           if (res.status === 'published') {
             publishedCount += 1;
+            totalKb += res.sizeKb ?? 0;
             newlyPublished.push(scene);
           } else if (res.status === 'oversized') {
             oversizedCount += 1;
@@ -342,7 +374,8 @@ function StudioApp() {
         rebuildVectorRegistry();
       }
       if (publishedCount > 0 && oversizedCount === 0 && !lastErrorMsg) {
-        showToast(`Published ${publishedCount} SVGs permanently to the game for everyone`);
+        const sizeNote = totalKb > 0 ? ` (${totalKb} KB total compressed)` : '';
+        showToast(`Published ${publishedCount} SVGs permanently${sizeNote}`);
       } else if (publishedCount > 0) {
         showToast(
           `Published ${publishedCount}/${pending.length} SVGs${lastErrorMsg ? ` · ${lastErrorMsg}` : ''}`
@@ -354,6 +387,59 @@ function StudioApp() {
       setPublishingSvgIds((prev) => prev.filter((id) => !pendingIds.includes(id)));
     }
   }, [rebuildVectorRegistry, showToast]);
+
+  const handleChangeSvgCategory = useCallback(
+    async (sceneId: SceneId, category: SceneCategory) => {
+      const currentUser = userRef.current;
+      if (!isAdminUser(currentUser) || !currentUser) return;
+
+      const label = getSvgCategoryLabel(category);
+      const customIdx = customSvgsRef.current.findIndex((s) => s.id === sceneId);
+      const pubIdx = publishedSvgsRef.current.findIndex((s) => s.id === sceneId);
+      const prevPubCategory = pubIdx >= 0 ? publishedSvgsRef.current[pubIdx].category : undefined;
+      const title =
+        (pubIdx >= 0 ? publishedSvgsRef.current[pubIdx].title : undefined) ??
+        (customIdx >= 0 ? customSvgsRef.current[customIdx].title : 'SVG artwork');
+
+      if (customIdx >= 0) {
+        const nextCustom = customSvgsRef.current.map((s) =>
+          s.id === sceneId ? { ...s, category } : s
+        );
+        customSvgsRef.current = nextCustom;
+        saveImportedVectorScenes(nextCustom);
+      }
+
+      if (pubIdx >= 0) {
+        publishedSvgsRef.current = publishedSvgsRef.current.map((s) =>
+          s.id === sceneId ? { ...s, category } : s
+        );
+        rebuildVectorRegistry();
+        try {
+          const ok = await updateCatalogSvgCategoryToCloud(currentUser, sceneId, category);
+          if (ok) {
+            showToast(`Moved "${title}" to ${label}`);
+          } else {
+            publishedSvgsRef.current = publishedSvgsRef.current.map((s) =>
+              s.id === sceneId ? { ...s, category: prevPubCategory } : s
+            );
+            rebuildVectorRegistry();
+            showToast('Could not update category in cloud');
+          }
+        } catch (err) {
+          console.error('Update SVG category failed:', err);
+          publishedSvgsRef.current = publishedSvgsRef.current.map((s) =>
+            s.id === sceneId ? { ...s, category: prevPubCategory } : s
+          );
+          rebuildVectorRegistry();
+          showToast('Could not update category in cloud');
+        }
+      } else if (customIdx >= 0) {
+        rebuildVectorRegistry();
+        showToast(`Category set to ${label} (will apply on Publish)`);
+      }
+    },
+    [rebuildVectorRegistry, showToast]
+  );
 
   const handleUnpublishSvgFromGame = useCallback(
     async (sceneId: SceneId) => {
@@ -402,17 +488,32 @@ function StudioApp() {
         setState(mergedState);
         saveStudioState(mergedState);
 
-        // 3. Auto-backup any local custom SVGs missing in Firestore permanently
+        // 3. Auto-backup unpublished local custom SVGs (compressed) & prune duplicate private copies of already-published SVGs
         let uploadedSvgs = 0;
+        let prunedSvgs = 0;
         let oversizedSvgs = 0;
         if (customSvgsRef.current.length > 0 || cloudSvgs.length > 0) {
           try {
+            let publishedIds = new Set(publishedSvgsRef.current.map((s) => s.id));
+            if (publishedIds.size === 0) {
+              try {
+                const catalogNow = await fetchCatalogSvgsFromCloud(isAdminUser(firebaseUser));
+                if (catalogNow.length > 0) {
+                  publishedSvgsRef.current = catalogNow;
+                  publishedIds = new Set(catalogNow.map((s) => s.id));
+                }
+              } catch (catErr) {
+                console.warn('Could not preload published SVGs before dedup:', catErr);
+              }
+            }
             const res = await mergeAndPushCustomSvgs(
               firebaseUser,
               customSvgsRef.current,
-              cloudSvgs
+              cloudSvgs,
+              publishedIds
             );
             uploadedSvgs = res.uploadedCount;
+            prunedSvgs = res.prunedDuplicatesCount;
             oversizedSvgs = res.skippedOversizedCount;
             saveImportedVectorScenes(res.mergedList);
             syncCustomSvgsRegistry(res.mergedList);
@@ -425,11 +526,15 @@ function StudioApp() {
         setLastSavedLabel(`Synced ${formatClockTime(new Date())}`);
         if (uploadedSvgs > 0) {
           showToast(
-            `Saved ${uploadedSvgs} custom ${uploadedSvgs === 1 ? 'SVG' : 'SVGs'} permanently to your account`
+            `Saved ${uploadedSvgs} custom ${uploadedSvgs === 1 ? 'SVG' : 'SVGs'} (compressed) to your account`
+          );
+        } else if (prunedSvgs > 0) {
+          showToast(
+            `Freed cloud storage by cleaning up ${prunedSvgs} duplicate SVG ${prunedSvgs === 1 ? 'copy' : 'copies'}`
           );
         } else if (oversizedSvgs > 0) {
           showToast(
-            `${oversizedSvgs} large ${oversizedSvgs === 1 ? 'SVG was' : 'SVGs were'} kept locally (over 850 KB cloud limit)`
+            `${oversizedSvgs} large ${oversizedSvgs === 1 ? 'SVG was' : 'SVGs were'} kept locally (over 830 KB compressed)`
           );
         } else if (announce) {
           showToast(`Synced with ${firebaseUser.email || 'Google account'}`);
@@ -445,20 +550,57 @@ function StudioApp() {
     [showToast, syncCustomSvgsRegistry]
   );
 
+  const handleToggleHideScene = useCallback(
+    async (sceneId: SceneId) => {
+      const currentUser = userRef.current;
+      if (!isAdminUser(currentUser) || !currentUser) return;
+      const prevIds = hiddenSceneIdsRef.current;
+      const wasHidden = prevIds.includes(sceneId);
+      const nextIds = wasHidden ? prevIds.filter((id) => id !== sceneId) : [...prevIds, sceneId];
+      const title = getSceneById(sceneId).title;
+
+      hiddenSceneIdsRef.current = nextIds;
+      setHiddenSceneIds(nextIds);
+      saveCachedHiddenSceneIds(nextIds);
+
+      try {
+        const ok = await saveHiddenSceneIdsToCloud(currentUser, nextIds);
+        if (ok) {
+          showToast(wasHidden ? `Showing "${title}" to players again` : `Hidden "${title}" from players`);
+        } else {
+          hiddenSceneIdsRef.current = prevIds;
+          setHiddenSceneIds(prevIds);
+          saveCachedHiddenSceneIds(prevIds);
+          showToast('Could not save visibility change to cloud');
+        }
+      } catch (err) {
+        console.error('Toggle hide scene failed:', err);
+        hiddenSceneIdsRef.current = prevIds;
+        setHiddenSceneIds(prevIds);
+        saveCachedHiddenSceneIds(prevIds);
+        showToast('Could not save visibility change to cloud');
+      }
+    },
+    [showToast]
+  );
+
   const refreshCatalog = useCallback(
     async (targetUser?: User | null) => {
       try {
         const includeDrafts = isAdminUser(targetUser ?? userRef.current);
-        const [tasks, scenesList, catalogSvgs] = await Promise.all([
+        const [tasks, scenesList, catalogSvgs, hiddenIds] = await Promise.all([
           fetchDailyTasksFromCloud(),
           fetchCatalogScenesFromCloud(includeDrafts),
           fetchCatalogSvgsFromCloud(includeDrafts),
+          fetchHiddenSceneIdsFromCloud(),
         ]);
         setDailyTasks(tasks);
         setCatalogScenes(scenesList);
         setDynamicCloudScenes(
           scenesList.filter((s) => s.published || includeDrafts).map(catalogDocToSceneDef)
         );
+        hiddenSceneIdsRef.current = hiddenIds;
+        setHiddenSceneIds(hiddenIds);
         publishedSvgsRef.current = catalogSvgs;
         rebuildVectorRegistry();
       } catch (err) {
@@ -608,9 +750,13 @@ function StudioApp() {
   const badges = useMemo(() => evaluateBadges(state), [state]);
   const unlockedBadgeCount = badges.filter((b) => b.unlocked).length;
 
+  const hiddenSet = useMemo(() => new Set(hiddenSceneIds), [hiddenSceneIds]);
+  const isAdmin = isAdminUser(user);
+
   const { uncoloredMapsCount, activeScenesCount, completedScenesCount } = useMemo(() => {
     let uncolored = 0;
     MAP_DESIGN_IDS.forEach((id) => {
+      if (!isAdmin && hiddenSet.has(id)) return;
       const s = getSceneById(id);
       if (!getResolvedSceneStats(s, state.scenes[id]).isComplete) uncolored += 1;
     });
@@ -626,20 +772,28 @@ function StudioApp() {
       activeScenesCount: started,
       completedScenesCount: completed,
     };
-  }, [state.scenes, catalogVersion]);
+  }, [state.scenes, catalogVersion, hiddenSet, isAdmin]);
 
   const handleSplashDone = useCallback(() => {
     setShowSplash(false);
   }, []);
 
   const unlockMap = useMemo(
-    () => computeCategoryUnlockMap(getAllScenes(), state.scenes),
-    [state.scenes, catalogVersion]
+    () =>
+      computeCategoryUnlockMap(
+        getAllScenes().filter((s) => !hiddenSet.has(s.id)),
+        state.scenes
+      ),
+    [state.scenes, catalogVersion, hiddenSet]
   );
 
   const openSceneInStudio = (id: SceneId, opts?: { bypassLock?: boolean }) => {
+    if (!isAdmin && hiddenSet.has(id)) {
+      showToast('This artwork is currently hidden');
+      return;
+    }
     const target = getSceneById(id);
-    if (!opts?.bypassLock) {
+    if (!opts?.bypassLock && !(isAdmin && hiddenSet.has(id))) {
       const unlockInfo = unlockMap.get(id);
       if (unlockInfo && !unlockInfo.unlocked) {
         const prevTitle = unlockInfo.lockedBy?.title ?? 'the previous map';
@@ -885,21 +1039,34 @@ function StudioApp() {
               onImportSvgFiles={handleImportSvgFiles}
               onDeleteCustomSvg={handleDeleteCustomSvg}
               onExportCustomSvgs={handleExportCustomSvgs}
-              isAdmin={isAdminUser(user)}
+              isAdmin={isAdmin}
               publishedSvgIds={publishedSvgIds}
               publishingSvgIds={publishingSvgIds}
               onPublishSvg={handlePublishSvgToGame}
               onPublishAllSvgs={handlePublishAllSvgsToGame}
               onUnpublishSvg={handleUnpublishSvgFromGame}
+              onChangeSvgCategory={handleChangeSvgCategory}
+              hiddenSceneIds={hiddenSceneIds}
+              onToggleHideScene={handleToggleHideScene}
             />
           )}
 
           {activeView === 'adventure' && (
-            <AdventureMapView state={state} onOpenScene={openSceneInStudio} />
+            <AdventureMapView
+              state={state}
+              onOpenScene={openSceneInStudio}
+              hiddenSceneIds={hiddenSceneIds}
+              isAdmin={isAdmin}
+            />
           )}
 
           {activeView === 'maps' && (
-            <MapDesignsView state={state} onOpenScene={openSceneInStudio} />
+            <MapDesignsView
+              state={state}
+              onOpenScene={openSceneInStudio}
+              hiddenSceneIds={hiddenSceneIds}
+              isAdmin={isAdmin}
+            />
           )}
 
           {activeView === 'challenge' && (

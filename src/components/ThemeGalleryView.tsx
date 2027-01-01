@@ -13,6 +13,7 @@ import { PaginationBar } from './PaginationBar';
 import { SceneSvg } from './SceneSvg';
 import { VectorArtworkPreview } from './VectorArtworkPreview';
 import { getPureVectorScene } from '../data/vectorScenes';
+import { SELECTABLE_SVG_CATEGORIES } from '../utils/importSvg';
 
 const GALLERY_PAGE_SIZE = 12;
 
@@ -25,9 +26,12 @@ interface ThemeGalleryViewProps {
   isAdmin?: boolean;
   publishedSvgIds?: string[];
   publishingSvgIds?: string[];
-  onPublishSvg?: (id: SceneId) => void;
+  onPublishSvg?: (id: SceneId, category?: SceneCategory) => void;
   onPublishAllSvgs?: () => void;
   onUnpublishSvg?: (id: SceneId) => void;
+  onChangeSvgCategory?: (id: SceneId, category: SceneCategory) => void;
+  hiddenSceneIds?: string[];
+  onToggleHideScene?: (id: SceneId) => void;
 }
 
 type ColorMood = 'all' | 'cool' | 'neon' | 'pastel' | 'jewel' | 'warm';
@@ -63,17 +67,26 @@ export function ThemeGalleryView({
   onPublishSvg,
   onPublishAllSvgs,
   onUnpublishSvg,
+  onChangeSvgCategory,
+  hiddenSceneIds = [],
+  onToggleHideScene,
 }: ThemeGalleryViewProps) {
   const [filter, setFilter] = useState<'all' | SceneCategory>('all');
   const [mood, setMood] = useState<ColorMood>('all');
   const [query, setQuery] = useState('');
   const [viewMode, setViewMode] = useState<'artwork' | 'canvas'>('artwork');
   const [showFilters, setShowFilters] = useState(false);
+  const [showHiddenOnly, setShowHiddenOnly] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<SceneId | null>(null);
   const [page, setPage] = useState(1);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const allScenes = getAllScenes();
+  const rawAllScenes = getAllScenes();
+  const hiddenSet = useMemo(() => new Set(hiddenSceneIds), [hiddenSceneIds]);
+  const allScenes = useMemo(
+    () => (isAdmin ? rawAllScenes : rawAllScenes.filter((s) => !hiddenSet.has(s.id))),
+    [rawAllScenes, isAdmin, hiddenSet]
+  );
   const publishedSet = useMemo(() => new Set(publishedSvgIds), [publishedSvgIds]);
   const publishingSet = useMemo(() => new Set(publishingSvgIds), [publishingSvgIds]);
   const hasCustomSvgs = useMemo(
@@ -86,13 +99,16 @@ export function ThemeGalleryView({
   );
 
   const unlockMap = useMemo(
-    () => computeCategoryUnlockMap(allScenes, state.scenes),
-    [allScenes, state.scenes]
+    () => computeCategoryUnlockMap(rawAllScenes.filter((s) => !hiddenSet.has(s.id)), state.scenes),
+    [rawAllScenes, hiddenSet, state.scenes]
   );
 
   const visibleScenes = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = allScenes.filter((s) => {
+      if (isAdmin && showHiddenOnly) {
+        if (!hiddenSet.has(s.id)) return false;
+      }
       if (filter !== 'all' && s.category !== filter) return false;
       if (mood !== 'all' && getSceneMood(s.preferredPalette, s.id) !== mood) return false;
       if (!q) return true;
@@ -103,17 +119,21 @@ export function ThemeGalleryView({
       );
     });
     const sorted = sortScenesByDifficulty(filtered);
-    // Keep user-imported SVGs right at the front so newly uploaded files are instantly visible
+    // Keep only unpublished imported SVGs pinned at the front; published SVGs blend into their chosen category
     return [...sorted].sort((a, b) => {
-      const aCustom = a.id.startsWith('vec-custom-') ? 0 : 1;
-      const bCustom = b.id.startsWith('vec-custom-') ? 0 : 1;
-      return aCustom - bCustom;
+      const aPending = a.id.startsWith('vec-custom-') && !publishedSet.has(a.id) ? 0 : 1;
+      const bPending = b.id.startsWith('vec-custom-') && !publishedSet.has(b.id) ? 0 : 1;
+      return aPending - bPending;
     });
-  }, [allScenes, filter, mood, query]);
+  }, [allScenes, filter, mood, query, publishedSet, isAdmin, showHiddenOnly, hiddenSet]);
+
+  useEffect(() => {
+    if (showHiddenOnly && hiddenSet.size === 0) setShowHiddenOnly(false);
+  }, [showHiddenOnly, hiddenSet.size]);
 
   useEffect(() => {
     setPage(1);
-  }, [filter, mood, query]);
+  }, [filter, mood, query, showHiddenOnly]);
 
   const totalPages = Math.max(1, Math.ceil(visibleScenes.length / GALLERY_PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -233,6 +253,24 @@ export function ThemeGalleryView({
                 <span>
                   {publishingSet.size > 0 ? 'Publishing…' : `Publish All (${unpublishedCustomCount})`}
                 </span>
+              </button>
+            )}
+
+            {isAdmin && hiddenSet.size > 0 && (
+              <button
+                type="button"
+                aria-pressed={showHiddenOnly}
+                onClick={() => setShowHiddenOnly((v) => !v)}
+                title="View hidden artworks to unhide them"
+                aria-label="Filter hidden artworks"
+                className={`shrink-0 inline-flex items-center gap-1.5 h-10 px-3 rounded-full border text-[13px] font-semibold transition-colors ${
+                  showHiddenOnly
+                    ? 'bg-[#6B5B4E] text-white border-[#6B5B4E]'
+                    : 'bg-surface-lowest text-ink-muted border-outline-variant hover:bg-surface hover:text-ink'
+                }`}
+              >
+                <Icon name={showHiddenOnly ? 'visibility' : 'visibility_off'} className="text-[17px]" />
+                <span className="hidden sm:inline">Hidden ({hiddenSet.size})</span>
               </button>
             )}
 
@@ -406,8 +444,9 @@ export function ThemeGalleryView({
             const fills = saved?.fills ?? {};
             const stats = getResolvedSceneStats(scene, saved);
             const difficulty = getSceneDifficulty(scene);
+            const isHidden = hiddenSet.has(scene.id);
             const unlock = unlockMap.get(scene.id);
-            const unlocked = unlock ? unlock.unlocked : true;
+            const unlocked = isAdmin && isHidden ? true : unlock ? unlock.unlocked : true;
             const lockedByTitle = unlock?.lockedBy?.title;
 
             const artworkImg = scene.previewImage || scene.mapDesignImage;
@@ -442,7 +481,11 @@ export function ThemeGalleryView({
                       completedIds={saved?.completedRegionIds}
                       showCompleted={viewMode === 'artwork' || stats.isComplete}
                       className={`w-full h-full block transition-transform duration-300 ${
-                        unlocked ? 'group-hover:scale-105' : 'grayscale-[75%] opacity-65'
+                        isHidden
+                          ? 'opacity-45 grayscale-[45%]'
+                          : unlocked
+                            ? 'group-hover:scale-105'
+                            : 'grayscale-[75%] opacity-65'
                       }`}
                     />
                   ) : viewMode === 'artwork' && artworkImg ? (
@@ -452,7 +495,11 @@ export function ThemeGalleryView({
                       referrerPolicy="no-referrer"
                       decoding="async"
                       className={`w-full h-full object-cover transition-transform duration-300 ${
-                        unlocked ? 'group-hover:scale-105' : 'grayscale-[75%] opacity-65'
+                        isHidden
+                          ? 'opacity-45 grayscale-[45%]'
+                          : unlocked
+                            ? 'group-hover:scale-105'
+                            : 'grayscale-[75%] opacity-65'
                       }`}
                     />
                   ) : canvasImg ? (
@@ -462,91 +509,171 @@ export function ThemeGalleryView({
                       referrerPolicy="no-referrer"
                       decoding="async"
                       className={`w-full h-full object-cover transition-transform duration-300 ${
-                        unlocked ? 'group-hover:scale-105' : 'grayscale-[75%] opacity-65'
+                        isHidden
+                          ? 'opacity-45 grayscale-[45%]'
+                          : unlocked
+                            ? 'group-hover:scale-105'
+                            : 'grayscale-[75%] opacity-65'
                       } ${isMonochromeFallback ? 'grayscale contrast-125 opacity-60' : ''}`}
                     />
                   ) : (
-                    <SceneSvg
-                      scene={scene}
-                      fills={fills}
-                      showLabels={!stats.isComplete}
-                      hideLabelsAfterFill
-                    />
+                    <div className={isHidden ? 'w-full h-full opacity-45 grayscale-[45%]' : 'w-full h-full'}>
+                      <SceneSvg
+                        scene={scene}
+                        fills={fills}
+                        showLabels={!stats.isComplete}
+                        hideLabelsAfterFill
+                      />
+                    </div>
                   )}
-                  {vectorScene && (
-                    <span
-                      className={`absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-white text-[10px] font-semibold tracking-wide backdrop-blur-xs ${
-                        publishedSet.has(scene.id) && isAdmin ? 'bg-secondary' : 'bg-ink/80'
-                      }`}
-                    >
-                      {publishedSet.has(scene.id)
-                        ? isAdmin
-                          ? 'In Game'
-                          : 'Vector HD'
-                        : scene.id.startsWith('vec-custom-')
-                          ? 'My SVG'
-                          : 'Vector HD'}
-                    </span>
-                  )}
-                  {isAdmin && scene.id.startsWith('vec-custom-') && (
-                      <div className="absolute bottom-2.5 right-2.5 z-20 flex items-center gap-1.5">
-                        {isAdmin && !publishedSet.has(scene.id) && onPublishSvg && (
-                          <button
-                            type="button"
-                            disabled={publishingSet.has(scene.id)}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              onPublishSvg(scene.id);
-                            }}
-                            title="Make this SVG permanent for all players"
-                            aria-label="Publish SVG to game"
-                            className="h-7 px-2.5 rounded-full bg-secondary text-on-secondary text-[11px] font-semibold inline-flex items-center gap-1 shadow-sm hover:opacity-90 disabled:opacity-60 transition-opacity"
-                          >
-                            <Icon
-                              name={publishingSet.has(scene.id) ? 'sync' : 'public'}
-                              className={`text-[13px] ${publishingSet.has(scene.id) ? 'animate-spin' : ''}`}
-                            />
-                            <span>{publishingSet.has(scene.id) ? 'Saving…' : 'Publish'}</span>
-                          </button>
-                        )}
-                        {onDeleteCustomSvg && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (confirmDeleteId === scene.id) {
-                                if (publishedSet.has(scene.id) && isAdmin && onUnpublishSvg) {
-                                  onUnpublishSvg(scene.id);
-                                }
-                                onDeleteCustomSvg(scene.id);
-                                setConfirmDeleteId(null);
-                              } else {
-                                setConfirmDeleteId(scene.id);
-                              }
-                            }}
-                            title={
-                              confirmDeleteId === scene.id
-                                ? 'Tap again to remove'
-                                : publishedSet.has(scene.id)
-                                  ? 'Remove from game catalog'
-                                  : 'Remove imported SVG'
-                            }
-                            aria-label={
-                              confirmDeleteId === scene.id ? 'Confirm remove SVG' : 'Remove SVG'
-                            }
-                            className={`h-7 px-2 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-colors backdrop-blur-xs ${
-                              confirmDeleteId === scene.id
-                                ? 'bg-[#B9382C] text-white'
-                                : 'bg-ink/70 text-white hover:bg-[#B9382C]'
-                            }`}
-                          >
-                            <Icon name="delete" className="text-[14px]" />
-                            {confirmDeleteId === scene.id && <span>Remove</span>}
-                          </button>
-                        )}
-                      </div>
+                  <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5">
+                    {vectorScene && (
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-white text-[10px] font-semibold tracking-wide backdrop-blur-xs ${
+                          publishedSet.has(scene.id) && isAdmin ? 'bg-secondary' : 'bg-ink/80'
+                        }`}
+                      >
+                        {publishedSet.has(scene.id)
+                          ? isAdmin
+                            ? 'In Game'
+                            : 'Vector HD'
+                          : scene.id.startsWith('vec-custom-')
+                            ? 'My SVG'
+                            : 'Vector HD'}
+                      </span>
                     )}
+                    {isAdmin && isHidden && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#6B5B4E] text-white text-[10px] font-semibold tracking-wide shadow-sm">
+                        <Icon name="visibility_off" className="text-[11px]" />
+                        Hidden
+                      </span>
+                    )}
+                  </div>
+                  {isAdmin && scene.id.startsWith('vec-custom-') ? (
+                      <div
+                        className="absolute bottom-2.5 left-2.5 right-2.5 z-20 flex items-center justify-between gap-1.5"
+                        onClick={(e) => e.stopPropagation()}
+                        onPointerDown={(e) => e.stopPropagation()}
+                      >
+                        {onChangeSvgCategory ? (
+                          <select
+                            value={scene.category}
+                            aria-label={`Category for ${scene.title}`}
+                            title="Choose which gallery category this SVG belongs to"
+                            onClick={(e) => e.stopPropagation()}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onChange={(e) => {
+                              e.stopPropagation();
+                              onChangeSvgCategory(scene.id, e.target.value as SceneCategory);
+                            }}
+                            className="h-7 max-w-[116px] px-2 rounded-full bg-surface-lowest/95 text-ink border border-outline-variant text-[11px] font-semibold shadow-sm focus:outline-none focus:border-primary cursor-pointer backdrop-blur-xs"
+                          >
+                            {SELECTABLE_SVG_CATEGORIES.map((cat) => (
+                              <option key={cat.id} value={cat.id}>
+                                {cat.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span />
+                        )}
+                        <div className="flex items-center gap-1 shrink-0">
+                          {onToggleHideScene && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleHideScene(scene.id);
+                              }}
+                              title={isHidden ? 'Show this artwork to players' : 'Hide this artwork from players'}
+                              aria-label={isHidden ? 'Show artwork' : 'Hide artwork'}
+                              className={`h-7 px-2 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-colors backdrop-blur-xs ${
+                                isHidden
+                                  ? 'bg-primary text-on-primary shadow-sm'
+                                  : 'bg-ink/70 text-white hover:bg-[#6B5B4E]'
+                              }`}
+                            >
+                              <Icon name={isHidden ? 'visibility' : 'visibility_off'} className="text-[14px]" />
+                              {isHidden && <span>Show</span>}
+                            </button>
+                          )}
+                          {!publishedSet.has(scene.id) && onPublishSvg && (
+                            <button
+                              type="button"
+                              disabled={publishingSet.has(scene.id)}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onPublishSvg(scene.id, scene.category);
+                              }}
+                              title="Make this SVG permanent for all players in the selected category"
+                              aria-label="Publish SVG to game"
+                              className="h-7 px-2.5 rounded-full bg-secondary text-on-secondary text-[11px] font-semibold inline-flex items-center gap-1 shadow-sm hover:opacity-90 disabled:opacity-60 transition-opacity"
+                            >
+                              <Icon
+                                name={publishingSet.has(scene.id) ? 'sync' : 'public'}
+                                className={`text-[13px] ${publishingSet.has(scene.id) ? 'animate-spin' : ''}`}
+                              />
+                              <span>{publishingSet.has(scene.id) ? 'Saving…' : 'Publish'}</span>
+                            </button>
+                          )}
+                          {onDeleteCustomSvg && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (confirmDeleteId === scene.id) {
+                                  if (publishedSet.has(scene.id) && isAdmin && onUnpublishSvg) {
+                                    onUnpublishSvg(scene.id);
+                                  }
+                                  onDeleteCustomSvg(scene.id);
+                                  setConfirmDeleteId(null);
+                                } else {
+                                  setConfirmDeleteId(scene.id);
+                                }
+                              }}
+                              title={
+                                confirmDeleteId === scene.id
+                                  ? 'Tap again to remove'
+                                  : publishedSet.has(scene.id)
+                                    ? 'Remove from game catalog'
+                                    : 'Remove imported SVG'
+                              }
+                              aria-label={
+                                confirmDeleteId === scene.id ? 'Confirm remove SVG' : 'Remove SVG'
+                              }
+                              className={`h-7 px-2 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-colors backdrop-blur-xs ${
+                                confirmDeleteId === scene.id
+                                  ? 'bg-[#B9382C] text-white'
+                                  : 'bg-ink/70 text-white hover:bg-[#B9382C]'
+                              }`}
+                            >
+                              <Icon name="delete" className="text-[14px]" />
+                              {confirmDeleteId === scene.id && <span>Remove</span>}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ) : isAdmin && onToggleHideScene ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleHideScene(scene.id);
+                        }}
+                        title={isHidden ? 'Show this artwork to players' : 'Hide this artwork from players'}
+                        aria-label={isHidden ? `Show ${scene.title}` : `Hide ${scene.title}`}
+                        className={`absolute bottom-2.5 right-2.5 z-20 h-7 px-2.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 shadow-sm transition-colors backdrop-blur-xs ${
+                          isHidden
+                            ? 'bg-primary text-on-primary'
+                            : 'bg-ink/70 text-white hover:bg-[#6B5B4E]'
+                        }`}
+                      >
+                        <Icon name={isHidden ? 'visibility' : 'visibility_off'} className="text-[14px]" />
+                        <span>{isHidden ? 'Show' : 'Hide'}</span>
+                      </button>
+                    ) : null}
                   {!unlocked && (
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent flex flex-col items-center justify-center gap-1 p-3 text-center text-white">
                       <span className="w-10 h-10 rounded-full bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center">

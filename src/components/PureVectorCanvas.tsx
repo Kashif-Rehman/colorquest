@@ -445,6 +445,96 @@ export const PureVectorCanvas = forwardRef<IllustratedCanvasHandle, PureVectorCa
       }
     };
 
+    const findBestShapeAtPoint = (clientX: number, clientY: number): number | null => {
+      const svgEl = svgRef.current;
+      if (!svgEl) return null;
+
+      const candidateIds = new Set<number>();
+
+      // 1. Collect EVERY stacked vector path returned by elementsFromPoint at tap coordinates
+      if (typeof document.elementsFromPoint === 'function') {
+        const stack = document.elementsFromPoint(clientX, clientY);
+        for (const el of stack) {
+          const idAttr = el.getAttribute?.('data-vec-id');
+          if (idAttr !== null && idAttr !== undefined) {
+            const num = Number(idAttr);
+            if (!Number.isNaN(num)) candidateIds.add(num);
+          }
+        }
+      }
+
+      // 2. Bulletproof SVG geometry scan: finds ANY unpainted region buried under opaque layers
+      //    (accounts for zoom, scroll, viewBox scaling, and nested transforms via getScreenCTM().inverse())
+      const hitTestPath = (el: Element): boolean => {
+        const pathEl = el as SVGGeometryElement;
+        if (typeof pathEl.isPointInFill !== 'function' || typeof pathEl.getScreenCTM !== 'function') {
+          return false;
+        }
+        try {
+          const ctm = pathEl.getScreenCTM();
+          if (!ctm) return false;
+          const pt = svgEl.createSVGPoint();
+          pt.x = clientX;
+          pt.y = clientY;
+          const localPt = pt.matrixTransform(ctm.inverse());
+          return pathEl.isPointInFill(localPt);
+        } catch {
+          return false;
+        }
+      };
+
+      const pathNodes = svgEl.querySelectorAll('path[data-vec-id]');
+      if (activeTool !== 'eraser') {
+        for (let i = pathNodes.length - 1; i >= 0; i--) {
+          const node = pathNodes[i];
+          const id = Number(node.getAttribute('data-vec-id'));
+          if (Number.isNaN(id) || candidateIds.has(id)) continue;
+          const isDone = sampleFilled || completedSet.has(id);
+          if (isDone) continue;
+          const reg = discoveredRegions[id];
+          if (!reg) continue;
+          // Always test matching activeLetter buried regions, and also test unpainted regions
+          if ((activeLetter && reg.letter === activeLetter) || candidateIds.size === 0) {
+            if (hitTestPath(node)) candidateIds.add(id);
+          }
+        }
+      }
+
+      if (candidateIds.size === 0) return null;
+
+      const list = Array.from(candidateIds)
+        .map((id) => discoveredRegions[id])
+        .filter((r): r is DiscoveredRegion => Boolean(r));
+
+      if (activeTool === 'eraser') {
+        // Erase topmost painted shape under the tap
+        const painted = list.filter((r) => !sampleFilled && completedSet.has(r.id));
+        if (painted.length === 0) return null;
+        return painted.sort((a, b) => b.id - a.id)[0].id;
+      }
+
+      // Priority 1: Unpainted shape matching activeLetter (smallest area wins so details beat backdrops!)
+      if (activeLetter) {
+        const activeUnpainted = list.filter(
+          (r) => !sampleFilled && !completedSet.has(r.id) && r.letter === activeLetter
+        );
+        if (activeUnpainted.length > 0) {
+          activeUnpainted.sort((a, b) => a.area - b.area || b.id - a.id);
+          return activeUnpainted[0].id;
+        }
+      }
+
+      // Priority 2: Any unpainted shape (smallest area wins so buried details are never blocked!)
+      const anyUnpainted = list.filter((r) => !sampleFilled && !completedSet.has(r.id));
+      if (anyUnpainted.length > 0) {
+        anyUnpainted.sort((a, b) => a.area - b.area || b.id - a.id);
+        return anyUnpainted[0].id;
+      }
+
+      // Priority 3: Topmost painted shape (preserves double-tap zoom)
+      return list.sort((a, b) => b.id - a.id)[0].id;
+    };
+
     const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
       activePointersRef.current.delete(e.pointerId);
       if (activePointersRef.current.size < 2) pinchRef.current = null;
@@ -453,10 +543,9 @@ export const PureVectorCanvas = forwardRef<IllustratedCanvasHandle, PureVectorCa
       if (activePointersRef.current.size === 0) setIsPanning(false);
 
       if (!suppressTapRef.current && drag && drag.pointerId === e.pointerId && !drag.moved) {
-        const hit = (e.target as Element | null)?.closest('[data-vec-id]');
-        if (hit) {
-          const id = Number(hit.getAttribute('data-vec-id'));
-          if (!Number.isNaN(id)) handleShapeTap(id, e.clientX, e.clientY);
+        const bestId = findBestShapeAtPoint(e.clientX, e.clientY);
+        if (bestId !== null) {
+          handleShapeTap(bestId, e.clientX, e.clientY);
         } else {
           tryDoubleTapZoom(e.clientX, e.clientY);
         }
@@ -665,6 +754,36 @@ export const PureVectorCanvas = forwardRef<IllustratedCanvasHandle, PureVectorCa
                   pointerEvents="none"
                 />
               ))}
+
+              {/* Active-color X-ray overlay: reveals unpainted regions even when layered beneath other shapes */}
+              {!isAllComplete &&
+                !showColorGuide &&
+                activeLetter !== null &&
+                activeHighlightStyle !== null && (
+                  <g pointerEvents="none">
+                    {vectorScene.shapes.map((sh) => {
+                      if (completedSet.has(sh.id) || sh.letter !== activeLetter) return null;
+                      return (
+                        <path
+                          key={`xray-${sh.id}`}
+                          d={sh.d}
+                          fill="url(#vec-dot-highlight)"
+                          fillOpacity={hintActive ? 0.65 : 0.36}
+                          fillRule={sh.fillRule ?? 'nonzero'}
+                          transform={sh.transform}
+                          stroke={hintActive ? '#C24D2C' : activeHighlightStyle.dot}
+                          strokeWidth={hintActive ? 2.1 : 1.15}
+                          strokeDasharray={hintActive ? undefined : '4 3'}
+                          strokeOpacity={hintActive ? 0.95 : 0.65}
+                          strokeLinejoin="round"
+                          strokeLinecap="round"
+                          vectorEffect="non-scaling-stroke"
+                          className={hintActive ? 'hint-dot-pulse' : undefined}
+                        />
+                      );
+                    })}
+                  </g>
+                )}
 
               {/* Razor-sharp vector number labels (auto-decluttered when zoomed out, crisp tiny numbers revealed as you zoom in!) */}
               {guideOn &&

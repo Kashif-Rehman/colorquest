@@ -53,6 +53,13 @@
         "regionCount": { "type": "integer" },
         "colorCount": { "type": "integer" },
         "savedAt": { "type": "string", "maxLength": 40 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "vector", "adventure", "map", "nature", "food", "interior", "culture", "animals",
+            "festives", "space", "fantasy", "travel", "botanical", "ocean", "neon", "architecture"
+          ]
+        },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "sceneId", "title", "sceneJson", "regionCount", "colorCount", "savedAt", "updatedAt"]
@@ -112,10 +119,27 @@
         "regionCount": { "type": "integer" },
         "colorCount": { "type": "integer" },
         "published": { "type": "boolean" },
+        "category": {
+          "type": "string",
+          "enum": [
+            "vector", "adventure", "map", "nature", "food", "interior", "culture", "animals",
+            "festives", "space", "fantasy", "travel", "botanical", "ocean", "neon", "architecture"
+          ]
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["sceneId", "title", "sceneJson", "regionCount", "colorCount", "published", "createdAt", "updatedAt"]
+    },
+    "GalleryConfig": {
+      "title": "GalleryConfig",
+      "description": "Public gallery visibility settings storing scene IDs hidden by the verified admin.",
+      "type": "object",
+      "properties": {
+        "hiddenSceneIds": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hiddenSceneIds", "updatedAt"]
     }
   },
   "firestore": {
@@ -142,6 +166,10 @@
     "/catalogSvgs/{sceneId}": {
       "schema": { "$ref": "#/entities/CatalogSvg" },
       "description": "Permanent pure-vector SVG artworks published by the verified admin; public read for published entries, admin-only writes."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/GalleryConfig" },
+      "description": "Public gallery visibility config keyed by 'gallery'; verified admin writes only."
     }
   }
 }
